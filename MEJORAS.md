@@ -1,6 +1,6 @@
 # Mejoras pendientes para NX Build
 
-Lista sacada de [LNPANDY/NX2Apple](https://github.com/LNPANDY/NX2Apple) (commit `758569c`, 2 nov 2026; revisada hasta `994ede7` el 6 nov 2026, ver «Novedades» al final). Su app de Mac
+Lista sacada de [LNPANDY/NX2Apple](https://github.com/LNPANDY/NX2Apple) (commit `758569c`, 2 nov 2026; revisada hasta `c69fe8ed` el 16 nov 2026, ver «Novedades» al final). Su app de Mac
 se llama NSPortBuilder y está en `frontend/`. Hace lo mismo que NX Build (una interfaz para
 `scripts/build_ipa_from_nsp.py`) y bastante más. Aquí solo está lo que ellos hacen y NX Build no.
 Lo he sacado de su README, de `frontend/README.md` y de los comentarios de cabecera de sus archivos Swift.
@@ -211,3 +211,96 @@ extensiones en mayúsculas y `swap_by_moves` en volúmenes no APFS ya están en 
 la opción de 120 fps la ofrece el motor desde el perfil (`fps_max`), y NX Build ya la muestra porque lee las opciones
 del `launcher.json` de cada app (`LaunchSettings.swift`).
 
+
+## Novedades de nxnative (revisión del 16 nov 2026, `0f510fd5` → `5d54b885`)
+
+600 commits. Unos 40 juegos nuevos en Mac (Diablo II/III, Red Dead, RE4, FF V/VI/XII, Civ VI/VII, Metroid Prime 4,
+Switch Sports Resort, PRAGMATA…) y mucho de NVN/Metal, que NX Build no tiene que tocar. Lo que afecta a NX Build:
+
+Orden sugerido: 49 (urgente, quita una dependencia), 50, 51; luego 52, 53 y 54.
+
+49. ✅ **Hecho (16 nov 2026):** .NET solo se pide si el motor no trae los ejecutables nativos (`engineNeedsDotnet`). **Quitar .NET de las dependencias.** El traductor de shaders y `nx_extract` vienen ahora como binarios nativos
+    universales (NativeAOT, arm64 y x86_64), así que la build ya no necesita .NET (`641636e2`). En NX Build:
+    `Dependencies.swift` (comprobación de «.NET 10» e instalación de `dotnet-sdk`), `Diagnostics.swift` (versión de
+    dotnet en el informe), el PATH de `BuildRunner.swift` (`/usr/local/share/dotnet`, `~/.dotnet`) y las explicaciones de
+    `BuildFailure.swift` (`DOTNET`, «.NET 10»). Mantener solo si el motor es más viejo que `641636e2` (mirar si existen
+    los ejecutables comprometidos) o quitarlo del todo.
+50. **Usar el evento `game` de `--progress json`.** Se emite cuando el nombre, la versión y el bundle ID ya están fijados:
+    `title_id`, `name`, `version`, `bundle_id`, `out` e `icon` (`d70e6a3a`, `build_ipa_from_nsp.py:3190`). Sirve para
+    mostrar el nombre y el icono del juego durante la build y para guardar en la biblioteca la ruta exacta del resultado,
+    sin adivinarla.
+51. **Icono de reserva `--fallback-icon` / `FALLBACK_ICON`** (`5714e328`). Solo se usa si no se da `--icon` y el juego no
+    trae icono propio: dumps, NUP sin icono. En NX Build: pasar la portada de titledb (o la portada propia) como
+    `--fallback-icon` al construir desde una carpeta o un NUP (ver 37 y 43), así la app no sale con el icono en blanco.
+52. **IPA con los shaders en archivos separados: `--shader-files`** (`651369bc`). Es para instaladores que no pueden copiar
+    un archivo grande (AltStore, Sideloadly…). No se puede usar con la app de Mac ni con `--prepare-xcode`. En NX Build:
+    interruptor en las opciones avanzadas, solo cuando el destino es IPA.
+53. **Programa de un NUP de Switch 2 Edition** (`52ca101d`). Se puede empaquetar un programa concreto de un NUP, con la
+    RomFS de los otros al lado (`--program N`). En NX Build: si el NUP tiene varios programas, preguntar cuál construir.
+54. **Opciones nuevas de mando en las opciones de lanzamiento** (`launcher.json` / `env.txt`):
+    - «Pulsar un botón para unirse», `DM_PAD_PRESS_TO_JOIN=1` (`62be7fac`). Mirar si ya sale en el `launcher.json` de las
+      apps nuevas; si no, añadirlo a mano en `LaunchSettings.swift`.
+    - «Mandos de Switch 2», `DM_SW2=1` (Joy-Con 2 y Pro Controller 2 por Bluetooth LE, `a342d640`). Desactivado por
+      defecto. macOS pide permiso de Bluetooth la primera vez y otra vez cada vez que se reempaqueta la app: avisarlo.
+
+Ya hecho o no aplica: el motor para limpiamente la build al cerrar la terminal (nosotros ya usamos `killpg`, 1); la
+comprobación de espacio libre ya cuenta lo purgable de APFS (relacionado con la 39); un rebuild de la app de Mac que solo
+cambia el host firma en un segundo, sin cambios en NX Build.
+
+## Novedades de NX2Apple (revisión del 16 nov 2026, `994ede7` → `c69fe8ed`)
+
+466 commits (de su v1.2.2 a la v1.5.0). Mucho es iOS (app compartida, frameworks en caliente, controles táctiles),
+Windows/Qt, traducciones y su builder experimental `nxb`. Lo que sirve a NX Build (nuestro nxnative en `5d54b885`):
+
+Orden sugerido: 55, 56 y 58 (rápidas); luego 57, 61 y 59; la cola (60) y el catálogo (64) son las más grandes.
+
+55. ✅ **Hecho (16 nov 2026):** avisa si no se ve la pantalla «Nueva build», aunque la app esté delante. **Avisar del final de la build también con la app delante.** Ellos muestran el aviso aunque el lanzador esté en primer
+    plano (`willPresent`), porque el modo consola llena la pantalla y no se ve la ventana de build. Nosotros cortamos con
+    `guard !NSApp.isActive` (`BuildNotifier.swift:24`): en el modo consola no se avisa. Commit `2070e282`.
+56. ✅ **Hecho (16 nov 2026):** `FreeSpace.freeBytes` cae a `statfs`. **Espacio libre en exFAT.** En algunos discos externos (exFAT) macOS devuelve 0 o nada en
+    `volumeAvailableCapacityForImportantUsage`, y la build se bloquea por «0 KB libres». Ellos usan `statfs` cuando el
+    valor falta o es ≤ 0. En NX Build: `FreeSpace.freeBytes` (`FreeSpace.swift:75`) y `FileboxDownloads.swift`. Va con la 27.
+    Commit `201b814d`.
+57. **Nombre real del juego leído del paquete.** Leen el `control.nacp` del propio NSP/NSZ/XCI/XCZ: la tabla de archivos
+    (PFS0, o la partición secure del XCI), la cabecera de la NCA de control, su clave (title key del ticket o key area) y
+    el `control.nacp` de su RomFS. Unos KB, sin herramientas del motor. Así reconocen también los XCI renombrados. Nosotros
+    sacamos el nombre del nombre del archivo (`GameFiles.swift:118`). Se puede aprovechar el descifrado de cabeceras NCA
+    de `KeyCheck.swift`. Commit `84d424f4` (`PackageControl.swift`, `TitleNameLookup.swift`).
+58. **Elegir la pantalla donde se abre el juego** (amplía la 30). Ajuste «Pantalla»: la del lanzador (por defecto) o una
+    de las conectadas, por nombre. Guardan el UUID de la pantalla (`CGDisplayCreateUUIDFromDisplayID`), que no cambia al
+    reconectarla, y al jugar lo pasan a su número actual como `DM_SCREEN`. Si no está conectada, la del lanzador. Nuestro
+    nxnative lo admite. Commit `09745564`.
+59. **Modo Juego de macOS por juego.** Opción en las opciones de lanzamiento que cambia `LSSupportsGameMode` en el
+    `Info.plist` de la app y la vuelve a firmar ad hoc (deshaciendo el cambio si la firma falla). Nuestro nxnative lo deja
+    apagado a propósito: el Modo Juego baja el reloj de la GPU en algunos Mac (`dm/mac/pack_app.py:125`). Por eso debe
+    ser opcional, apagada por defecto y con ese aviso. Ojo: quitar antes los `._` y no tocar apps firmadas con un
+    certificado propio. Commit `849de743`.
+60. **Cola de builds.** «Construir seleccionados» mete varios juegos en una cola que se arranca a mano, y se construyen
+    uno detrás de otro. En NX Build: selección múltiple en la biblioteca (`CollectionView`), una cola en `BuildRunner` y
+    su estado en la vista de progreso. Commits `513749ed`, `1d23a932`.
+61. **Limpiar después de construir** (amplía la 7). Al terminar, borran lo que solo servía para esa build (el `RomFS.img`
+    duplicado de `extract/` cuando ya está en la app, la carpeta de staging) y dejan las cachés que sirven para la
+    siguiente (ExeFS, `patched_*`, `shader/`, PSO, `logs/`, `profile/`, `run/`). Cuidado con los enlaces duros: no borrar
+    ni cambiar un archivo con `st_nlink > 1` sin copiarlo antes. Commit `591ae29e` (`PostBuildCleanup.swift`).
+62. **Comprobar un NUP antes de construir.** Verifican el SHA-256 de la tabla de contenidos del NUP y explican cuándo una
+    build para por un NUP o una RomFS dañados. En NX Build: en la comprobación previa de la 37 y en `BuildFailure.swift`.
+    Commit `9b01fa5f`.
+63. **Marcar cada opción que no está en su valor probado** (amplía la 34). Un punto al lado y «Usar valores probados»
+    para volver. Commit `be98313a`.
+64. **Qué juegos mejoran si se reconstruyen.** Llevan un catálogo de juegos con arreglos propios por versión y, en la
+    biblioteca, marcan qué juegos construidos se beneficiarían de reconstruir, con una hoja para reconstruirlos en lote
+    (rápidos primero). En NX Build se puede hacer sin catálogo: guardar el commit de nxnative de cada build (ver 15) y
+    mirar si hay commits nuevos que tocan `dm/games/<title ID>/` o el perfil del juego. Commit `29626921`.
+65. **[parche] Reconstrucción rápida (~15 s) con «build seeds».** Guardan `seed.json`, ExeFS, tablas de shaders y MSL de
+    cada build para refrescar el juego sin repetir la extracción, y meten los shaders en la imagen de RomFS
+    (`DMMSLTR1`). Necesita su `build_seed.py` y `--prefill-msl`, que nuestro nxnative no tiene. Vigilar si llega a
+    upstream. Commits `81d26be9`, `8c30718f`.
+66. **Lista de juegos compatibles** con portada, accesible desde la biblioteca y el modo consola, sacada de la tabla de
+    juegos del motor. Commits `682eb1fd`, `838d5d4a`.
+67. **Progreso de la autoactualización dentro del botón «Actualizar»** (barra de descarga en el propio botón). Menor.
+    Commit `a0c05577`.
+
+Ya hecho o no aplica: el motor ya no necesita .NET (es nuestra 49); el ajuste manual de Joy-Con separados desaparece
+(la 46 queda obsoleta: los Joy-Con por Bluetooth se emparejan solos); el error 9120 de Apple (límite de 10 App ID a la
+semana) y todo lo de la app compartida de iPhone solo aplica si hacemos la 18/19; `DM_AUDIO_MIX` es solo iOS y es parche
+suyo; el «constructor experimental» `nxb` sigue apagado en su app (47, sin cambios).

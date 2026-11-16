@@ -93,11 +93,11 @@ enum BuildFailureClassifier {
         case .driveMissing:
             ("Disco desconectado", "«\(detail ?? "?")» no está montado. Conéctalo (¿NAS?) y vuelve a construir.", [])
         case .rosetta:
-            ("Python de Intel (Rosetta)", "Las herramientas correrían como Intel y no encontrarían .NET. Usa un Python arm64: en Dependencias, «Crear venv local».", [.openDependencies])
+            ("Python de Intel (Rosetta)", "Las herramientas correrían como Intel. Usa un Python arm64: en Dependencias, «Crear venv local».", [.openDependencies])
         case .pythonModules:
             ("Faltan módulos de Python", "Instálalos desde Dependencias (Módulos Python).", [.openDependencies])
         case .translator:
-            ("El traductor de shaders no arranca", "Necesita el runtime de .NET 10 para arm64. Instálalo desde Dependencias; si tienes DOTNET_ROOT apuntando a otro .NET, quítalo.", [.openDependencies])
+            ("El traductor de shaders no arranca", "Tu nxnative es antiguo y su traductor necesita el runtime de .NET 10 para arm64. Actualiza nxnative (los motores nuevos traen el traductor nativo y no usan .NET) o instala .NET desde Dependencias; si tienes DOTNET_ROOT apuntando a otro .NET, quítalo.", [.openDependencies])
         case .tools:
             ("Faltan herramientas", "Instálalas desde Dependencias.", [.openDependencies])
         case .iosSDK:

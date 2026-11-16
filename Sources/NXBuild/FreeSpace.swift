@@ -72,8 +72,18 @@ enum FreeSpace {
         return total
     }
 
+    /// Espacio libre del volumen de `url` (contando lo purgable de APFS). Algunos discos externos, como los exFAT,
+    /// responden 0 o nada a la clave de uso importante, y una build se bloquearía por «0 KB libres»: entonces se
+    /// pregunta a statfs, por la carpeta existente más cercana.
     static func freeBytes(on url: URL) -> Int64? {
-        (try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage
+        if let v = (try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
+            .volumeAvailableCapacityForImportantUsage, v > 0 { return v }
+        var dir = url.standardizedFileURL
+        while !FileManager.default.fileExists(atPath: dir.path), dir.path != "/" { dir.deleteLastPathComponent() }
+        var st = statfs()
+        guard statfs(dir.path, &st) == 0 else { return nil }
+        let (bytes, overflow) = Int64(clamping: st.f_bavail).multipliedReportingOverflow(by: Int64(st.f_bsize))
+        return overflow ? Int64.max : bytes
     }
 
     /// Borra los grupos y devuelve cuánto espacio libre ganó el disco (puede ser menos que su tamaño: la app de Mac

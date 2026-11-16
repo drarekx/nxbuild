@@ -1,12 +1,16 @@
 import AppKit
 import UserNotifications
 
-/// Aviso del sistema cuando una build termina o falla con la app en segundo plano: una build tarda lo bastante como
-/// para cambiar de ventana, y la única señal era la ventana que se dejó atrás. Pulsarlo trae la app al frente.
+/// Aviso del sistema cuando una build termina o falla y no se está viendo su pantalla: con la app en segundo plano, o
+/// delante pero en Inicio, la biblioteca o la colección (el modo consola llena la pantalla y tapa la build). Una build
+/// tarda lo bastante como para cambiar de ventana o de pantalla. Pulsarlo trae la app al frente.
 /// Necesita el paquete .app (identificador de bundle): con `swift run` no hace nada.
 @MainActor
 final class BuildNotifier: NSObject, UNUserNotificationCenterDelegate {
     static let shared = BuildNotifier()
+
+    /// La pantalla «Nueva build» está a la vista (la pone RootView).
+    var buildScreenShown = false
 
     private var available: Bool { Bundle.main.bundleIdentifier != nil && Bundle.main.bundlePath.hasSuffix(".app") }
 
@@ -21,7 +25,7 @@ final class BuildNotifier: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func notify(title: String, body: String, success: Bool) {
-        guard available, !NSApp.isActive else { return }
+        guard available, !(NSApp.isActive && buildScreenShown) else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
@@ -37,10 +41,10 @@ final class BuildNotifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// Con la app delante no se muestra (ya se ve la ventana).
+    /// Con la app delante también se muestra: `notify` ya descarta el caso en que se ve la pantalla de la build.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        []
+        [.banner, .sound]
     }
 }
 

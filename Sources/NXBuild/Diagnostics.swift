@@ -53,6 +53,7 @@ enum Diagnostics {
         }
         r += ["### Toolchain",
               "- Python: \(i.pythonPath) → \(sh("\(q(i.pythonPath)) -c 'import sys,platform; print(sys.version.split()[0], platform.machine(), \"venv\" if sys.prefix != sys.base_prefix else \"system\")'").first ?? "does not run")",
+              "- Engine tools: \(engineNeedsDotnet(repoPath: i.repoPath) ? "built with .NET (old engine)" : "native (no .NET needed)")",
               "- .NET SDKs: \(sh("dotnet --list-sdks").map { $0.components(separatedBy: " [").first ?? $0 }.joined(separator: ", ").ifEmpty("none"))",
               "- Xcode: \(sh("xcodebuild -version").first ?? "?") at \(sh("xcode-select -p").first ?? "?")",
               "- Metal macOS: \(sh("xcrun -sdk macosx metal --version").first ?? "?") (lock: \(locked("metal_macosx")))",

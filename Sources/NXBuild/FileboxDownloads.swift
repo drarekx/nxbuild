@@ -48,8 +48,7 @@ final class RangeDownload: NSObject, URLSessionDataDelegate, @unchecked Sendable
         var have = Self.size(part)
         if expected > 0, have > expected { try FileHandle(forWritingTo: part).truncate(atOffset: 0); have = 0 }
         if expected > 0, have == expected { return }
-        if expected > 0, let free = try? part.deletingLastPathComponent()
-            .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage,
+        if expected > 0, let free = FreeSpace.freeBytes(on: part.deletingLastPathComponent()),
            free < expected - have + 512_000_000 {
             throw Failure.noSpace(expected - have + 512_000_000 - free)
         }

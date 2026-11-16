@@ -100,6 +100,7 @@ struct RootView: View {
             }
         }
         .animation(.easeOut(duration: 0.18), value: screen)
+        .onChange(of: screen, initial: true) { _, s in BuildNotifier.shared.buildScreenShown = s == .build }
         .preferredColorScheme(.dark)
         .tint(Color.consoleAccent)
         .onChange(of: pad.event) { _, e in

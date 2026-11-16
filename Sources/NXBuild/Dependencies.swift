@@ -15,7 +15,7 @@ enum DepID: String, CaseIterable, Identifiable {
         case .metal: "Metal Toolchain"
         case .iosSDK: "Plataforma iOS de Xcode"
         case .brewTools: "xcodegen, zstd, glslang"
-        case .dotnet: ".NET SDK 10"
+        case .dotnet: ".NET SDK 10 (solo motores antiguos)"
         case .python: "Python 3.12+ (arm64, venv)"
         case .pyModules: "Módulos Python"
         }
@@ -23,6 +23,14 @@ enum DepID: String, CaseIterable, Identifiable {
 
     /// Solo hace falta para la IPA de iPhone.
     var iosOnly: Bool { self == .iosSDK }
+}
+
+/// Desde nxnative 641636e2 el traductor de shaders y nx_extract vienen como ejecutables nativos ya compilados y la
+/// build no necesita .NET. Un motor anterior aún los compila o ejecuta con dotnet.
+func engineNeedsDotnet(repoPath: String) -> Bool {
+    let fm = FileManager.default
+    return !(fm.isExecutableFile(atPath: repoPath + "/dm/tools/nx_extract_bin/nx_extract")
+             && fm.isExecutableFile(atPath: repoPath + "/dm/gfx/tools/dmsh_xlate_bin/dmsh_xlate"))
 }
 
 struct DepStatus {
@@ -95,14 +103,15 @@ final class Dependencies {
         checking = true
         for id in DepID.allCases { status[id, default: DepStatus()].state = .checking }
         let python = settings.pythonPath
-        let (results, probes) = await Task.detached { Self.runChecks(python: python) }.value
+        let needsDotnet = engineNeedsDotnet(repoPath: settings.repoPath)
+        let (results, probes) = await Task.detached { Self.runChecks(python: python, needsDotnet: needsDotnet) }.value
         for (id, st) in results { status[id] = st }
         pythonProbes = probes
         writeReport()
         checking = false
     }
 
-    nonisolated private static func runChecks(python: String) -> ([DepID: DepStatus], [PythonFinder.Probe]) {
+    nonisolated private static func runChecks(python: String, needsDotnet: Bool) -> ([DepID: DepStatus], [PythonFinder.Probe]) {
         var r: [DepID: DepStatus] = [:]
         let fm = FileManager.default
         let hasBrew = fm.isExecutableFile(atPath: "/opt/homebrew/bin/brew")
@@ -157,10 +166,12 @@ final class Dependencies {
             : DepStatus(state: .missing, detail: "Faltan: " + gone.joined(separator: ", "),
                         action: hasBrew ? .inApp(label: "Instalar", steps: [.shell("brew install " + gone.joined(separator: " "))]) : nil)
 
-        // .NET 10
-        let sdks = sh("dotnet --list-sdks").out
+        // .NET 10: solo para un motor anterior a los ejecutables nativos.
+        let sdks = needsDotnet ? sh("dotnet --list-sdks").out : ""
         let net10 = sdks.split(separator: "\n").first { $0.hasPrefix("10.") }
-        r[.dotnet] = net10 != nil
+        r[.dotnet] = !needsDotnet
+            ? DepStatus(state: .ok, detail: "No hace falta: el motor trae sus herramientas nativas")
+            : net10 != nil
             ? DepStatus(state: .ok, detail: String(net10!).components(separatedBy: " [").first ?? "")
             : DepStatus(state: .missing, detail: sdks.isEmpty ? "dotnet no instalado" : "Sin SDK 10",
                         action: hasBrew ? .terminal(label: "Instalar en Terminal", command: "brew install --cask dotnet-sdk") : nil)

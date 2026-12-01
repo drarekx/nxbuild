@@ -314,14 +314,14 @@ reconstruirlos. Lo que afecta a NX Build:
 
 Orden sugerido: 68 y 69 (las que más se notan); luego 70, 71 y 72; 73 y 74 cuando haya tiempo.
 
-68. **Reconstruir desde la carpeta de build, sin NSP ni prod.keys** (`79347aa9`). `build_ipa_from_nsp.py` acepta como
+68. ✅ **Hecho (1 dic 2026):** si en la carpeta del juego solo queda `<id>_build` con `extract/v*/`, se construye desde ella sin claves (`GameSource.buildFolder`). **Reconstruir desde la carpeta de build, sin NSP ni prod.keys** (`79347aa9`). `build_ipa_from_nsp.py` acepta como
     entrada una carpeta `<id>_build` que tenga `extract/v*/ExeFS` y `RomFS.img`, sin paquete, NUP ni dump al lado. Esa
     carpeta es también la de trabajo (`--work-dir` se omite o coincide). No pide claves. Ahora «Reconstruir»
     (`ContentView.autoStartBuild`) necesita la carpeta de los NSP y, para NSP, prod.keys. En NX Build: si los archivos
     de origen ya no están (disco desconectado, NSP borrados) pero queda la carpeta de build, construir desde ella y no
     pedir claves. Encaja con «Liberar espacio» (7): no borrar `extract/` si se quiere poder reconstruir así.
-69. **Avisar de los juegos que hay que reconstruir** (amplía la 15). El `Info.plist` de cada app de Mac trae
-    `DMChain` (y `DMCommit`). Si su chain no es la del nxnative actual, sus shaders no valen y hay que reconstruir. En
+69. ✅ **Hecho (1 dic 2026):** etiqueta «Motor nuevo» y fila «Motor» en la biblioteca (`EngineChain`). Falta «Reconstruir todos», que necesita la cola (60). **Avisar de los juegos que hay que reconstruir** (amplía la 15). El `Info.plist` de cada app de Mac trae
+    `DMChain` (y `DMCommit`). Si su chain no es la del nxnative actual, la app sigue funcionando (lleva su motor dentro), pero reconstruida tiene los arreglos nuevos. En
     NX Build: marca «Reconstruir» en la tarjeta de la biblioteca y un «Reconstruir todos los desactualizados». Las apps de
     Vulkan/GL no llevan `DMChain`: no marcarlas por eso.
 70. **Comprobar el NUP antes de construir: `pack_nup.py <nup> --verify`** (`b635080f`). Comprueba el tamaño y el SHA-256
@@ -358,7 +358,7 @@ Orden sugerido: 75 y 76 (el motor ya lo hace todo); luego 77, 84 y 81; el resto 
     Mac, nuestro nxnative lee los trucos solo: carpeta `DM_CHEATS`, o `~/Library/Application Support/nxnative/<title
     ID>/cheats` en una app de Mac, con `<build ID>.enabled` para los activos (`docs/frontends.md`, apartado de trucos).
     En NX Build: hoja «Trucos» en la biblioteca que descargue, importe y active. Commits de su v1.5.1 (#1567, #1653).
-76. **Build rápida solo con los shaders vistos: `--seen-shaders` / `SEEN_SHADERS`.** Ellos la ofrecen en Mac. Nuestro
+76. ✅ **Hecho (1 dic 2026):** interruptor en las opciones avanzadas (solo app de Mac) y fallo propio con «Construir con todos los shaders». **Build rápida solo con los shaders vistos: `--seen-shaders` / `SEEN_SHADERS`.** Ellos la ofrecen en Mac. Nuestro
     nxnative la tiene (`build_ipa_from_nsp.py:15`): con plataforma `mac` o `mac-app`, compila solo los shaders de
     `shader_seen.tsv` y los que las últimas partidas echaron en falta. Tarda minutos en vez de horas, pero lo demás no se
     dibuja. En NX Build: interruptor «Build rápida (solo shaders vistos)» en las opciones avanzadas, solo para app de

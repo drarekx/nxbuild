@@ -15,7 +15,7 @@ enum FreeSpace {
 
     /// Grupos borrables, en orden. Los nombres son relativos a la carpeta de build; patched_* va con su .key.
     static let layout: [(id: String, title: String, detail: String, names: [String], prefixes: [String])] = [
-        ("extract", "Archivos extraídos", "extract/ y aoc/: el juego desempaquetado. Volver a extraer tarda unos minutos.",
+        ("extract", "Archivos extraídos", "extract/ y aoc/: el juego desempaquetado. Volver a extraer tarda unos minutos, pero necesita los NSP: sin ellos, es lo que permite reconstruir.",
          ["extract", "aoc"], []),
         ("shader", "Shaders y cachés", "shader/ y pso/: la siguiente build los recompila (puede tardar bastante).",
          ["shader", "pso"], []),

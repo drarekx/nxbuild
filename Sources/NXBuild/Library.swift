@@ -11,6 +11,8 @@ struct LibraryGame: Identifiable, Equatable, Sendable {
     var bundleID: String
     var version: String
     var commit: String
+    /// DMChain del Info.plist: la versión de la cadena de shaders con que se construyó (vacío en juegos Vulkan/GL).
+    var chain: String = ""
     var builtAt: Date?
 
     var id: String { path }
@@ -59,7 +61,24 @@ struct LibraryGame: Identifiable, Equatable, Sendable {
                            name: info["CFBundleDisplayName"] as? String ?? info["CFBundleName"] as? String ?? app.deletingPathExtension().lastPathComponent,
                            titleID: tid, bundleID: bid,
                            version: info["CFBundleShortVersionString"] as? String ?? "",
-                           commit: info["DMCommit"] as? String ?? "", builtAt: built)
+                           commit: info["DMCommit"] as? String ?? "", chain: info["DMChain"] as? String ?? "", builtAt: built)
+    }
+}
+
+/// La cadena de shaders del nxnative de Ajustes (DMSH_CHAIN de dm/gfx/nvn/dmsh_chain.h). Una app de Mac lleva su host y
+/// sus shaders, así que sigue funcionando con otra; pero si no coincide, el motor ha cambiado desde que se construyó y
+/// reconstruirla le da los arreglos nuevos.
+enum EngineChain {
+    static func current(repoPath: String) -> String? {
+        guard let h = try? String(contentsOfFile: repoPath + "/dm/gfx/nvn/dmsh_chain.h", encoding: .utf8),
+              let m = h.firstMatch(of: /#define\s+DMSH_CHAIN\s+"([0-9a-f]+)"/) else { return nil }
+        return String(m.1)
+    }
+
+    /// Construido con otra cadena de shaders. Los juegos Vulkan/GL no tienen cadena: nunca lo están por esto.
+    static func isOutdated(_ g: LibraryGame, current: String?) -> Bool {
+        guard let current, !g.chain.isEmpty else { return false }
+        return g.chain != current
     }
 }
 

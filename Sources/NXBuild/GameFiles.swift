@@ -206,6 +206,8 @@ enum Rebuild {
             }
         case .dump(let t, _, _)?:
             if let t, let tid, t != tid { return "El dump de la carpeta es de otro juego." }
+        case .buildFolder(let b)?:
+            if let t = GameSource.buildFolder(b).titleID, let tid, t != tid { return "La carpeta de build de la carpeta es de otro juego." }
         default: break
         }
         return nil
@@ -215,10 +217,14 @@ enum Rebuild {
 /// De qué está hecho el juego de una carpeta, como lo decide scripts/build_ipa_from_nsp.py: paquetes (NSP/NSZ/XCI/XCZ,
 /// necesitan prod.keys), un contenedor NUP (`.nup`, scripts/pack_nup.py) o un dump en carpetas (scripts/pack_dump.py).
 /// Los dos últimos no van cifrados: no necesitan prod.keys. Son la forma habitual de los juegos de Switch 2.
+/// Si no queda nada de eso (NSP borrados, disco desconectado) pero sí la carpeta de build de una build anterior, con
+/// extract/v*/, el script construye desde ella, también sin claves (nxnative 79347aa9).
 enum GameSource: Equatable, Sendable {
     case packages
     case nup(URL)
     case dump(titleID: UInt64?, updates: [Int], dlc: Int)
+    /// Una carpeta <title ID>_build con el juego ya extraído: es la entrada y la carpeta de trabajo a la vez.
+    case buildFolder(URL)
     /// La carpeta no se puede construir tal cual (p. ej. dos NUP): el motivo.
     case problem(String)
 
@@ -228,6 +234,7 @@ enum GameSource: Equatable, Sendable {
         switch self {
         case .nup(let u): u.lastPathComponent.firstMatch(of: /\[([0-9A-Fa-f]{16})\]/).flatMap { UInt64($0.1, radix: 16) }
         case .dump(let t, _, _): t
+        case .buildFolder(let u): u.lastPathComponent.firstMatch(of: /^([0-9A-Fa-f]{16})_build$/).flatMap { UInt64($0.1, radix: 16) }
         default: nil
         }
     }
@@ -252,7 +259,27 @@ enum GameSource: Equatable, Sendable {
             return .problem("Hay \(nups.count) NUP en la carpeta (\(nups.map(\.lastPathComponent).joined(separator: ", "))): deja un juego por carpeta.")
         }
         if let n = nups.first { return .nup(n) }
-        return dump(dir)
+        if let d = dump(dir) { return d }
+        if isExtractedBuild(dir) { return .buildFolder(dir) }
+        let builds = FreeSpace.buildDirs(for: dir).filter(isExtractedBuild)
+        if builds.count > 1 {
+            return .problem("No quedan los archivos del juego y hay \(builds.count) carpetas de build (\(builds.map(\.lastPathComponent).joined(separator: ", "))): elige una.")
+        }
+        return builds.first.map { .buildFolder($0) }
+    }
+
+    /// Una carpeta de build del script con el juego extraído, como la reconoce existing_build_folder: alguna
+    /// extract/v<N>/ con ExeFS/main.npdm o RomFS.img, y sin paquetes al lado.
+    static func isExtractedBuild(_ dir: URL) -> Bool {
+        let fm = FileManager.default
+        let items = (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+        guard !items.contains(where: GameFile.isGameFile) else { return false }
+        let versions = (try? fm.contentsOfDirectory(at: dir.appendingPathComponent("extract"), includingPropertiesForKeys: nil)) ?? []
+        return versions.contains { v in
+            v.lastPathComponent.wholeMatch(of: /v(0|[1-9][0-9]*)/) != nil
+                && (fm.fileExists(atPath: v.appendingPathComponent("ExeFS/main.npdm").path)
+                    || fm.fileExists(atPath: v.appendingPathComponent("RomFS.img").path))
+        }
     }
 
     // MARK: Dump (scripts/pack_dump.py: is_dump, scan)

@@ -10,7 +10,7 @@ struct BuildFailure: Equatable {
         case driveMissing, rosetta, pythonModules, translator, tools, iosSDK, cltSelected, metalMissing
         case otherMetal, shaderRegression, damagedNSP, a32Program
         case keysMissing, keysOld, severalGames, noGame, updateMissing, diskFull, cloudFolder
-        case unsupportedShaders, language, unknown
+        case unsupportedShaders, language, seenShaders, unknown
     }
 
     enum Action: Equatable {
@@ -54,6 +54,7 @@ enum BuildFailureClassifier {
         (.cloudFolder, "resource fork, Finder information, or similar detritus not allowed"),
         (.unsupportedShaders, "the shader split found no shaders|Unreal paks, but none"),
         (.language, "the game has no .+; its languages: |unknown game language"),
+        (.seenShaders, "(?m)^\\[RED\\].*(--seen-shaders|SEEN_SHADERS)"),
     ]
 
     struct Inputs {
@@ -134,6 +135,8 @@ enum BuildFailureClassifier {
             ("Juego sin soporte de shaders", "El juego guarda los shaders en un formato que el split aún no lee: hace falta trabajo en nxnative (docs/agents).", [])
         case .language:
             ("Idioma no disponible", "El juego no tiene ese idioma. Cambia o borra el idioma en Opciones avanzadas.", [])
+        case .seenShaders:
+            ("La build rápida no vale para este juego", "Solo funciona con juegos NVN cuyo perfil trae la lista de shaders de sus pruebas (shader_seen.tsv). Construye con todos los shaders.", [.retry(flag: "--no-seen-shaders")])
         case .unknown:
             ("La build ha fallado", "No reconozco el error. Mira la última línea roja y el log.", [])
         }

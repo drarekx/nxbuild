@@ -35,6 +35,7 @@ struct LibraryView: View {
     @State private var rebuildError: String?
     @State private var error: String?
     @State private var refreshTick = 0   // repinta estados tras cerrar una hoja
+    @State private var engineChain: String?   // cadena de shaders del nxnative de Ajustes, para «motor nuevo»
     @State private var allowFor: LibraryGame?   // pide permiso para quitar la marca de cuarentena y jugar
     @State private var copyOffer: (game: LibraryGame, why: String, protected: Bool)?   // no se pudo quitar: ofrecer copia limpia
     @State private var busy: Busy?               // quitando la marca o copiando: ventana de progreso encima
@@ -81,6 +82,7 @@ struct LibraryView: View {
                     .id("\(g.id)-\(refreshTick)")
             }
         }
+        .task(id: settings.repoPath) { engineChain = EngineChain.current(repoPath: settings.repoPath) }
         .task {
             if let startWith { selected = startWith }
             await library.refresh()
@@ -289,6 +291,10 @@ struct LibraryView: View {
                     } else {
                         HStack(spacing: 8) {
                             StatusTag(text: cloud.tag, color: cloud.color)
+                            if EngineChain.isOutdated(g, current: engineChain) {
+                                StatusTag(text: "Motor nuevo", color: .orange)
+                                    .help("Construido con otra versión de los shaders: reconstrúyelo para tener los arreglos del nxnative actual")
+                            }
                             if GameMatch.presence(of: g, in: filebox.games).macBuild != nil {
                                 StatusTag(text: "En Filebox", color: .egluuText)
                             }
@@ -394,6 +400,23 @@ struct LibraryView: View {
                     GridRow {
                         StatusTag(text: "DLC")
                         Text(dlc == 0 ? "Ninguno dentro de la app" : "\(dlc) dentro de la app")
+                    }
+                    if !g.chain.isEmpty {
+                        GridRow {
+                            StatusTag(text: "Motor")
+                            VStack(alignment: .leading, spacing: 3) {
+                                if EngineChain.isOutdated(g, current: engineChain) {
+                                    Text("Hay un nxnative más nuevo: sigue funcionando, pero reconstruido tendrá sus arreglos.")
+                                        .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                                    Text("Shaders \(g.chain) → \(engineChain ?? "?")").font(.caption.monospaced()).foregroundStyle(.secondary)
+                                    Button("Reconstruir") { rebuild(g) }.buttonStyle(.link)
+                                        .disabled(runner.isRunning || Rebuild.folder(of: g.url) == nil)
+                                        .help(Rebuild.folder(of: g.url) == nil ? "No están los archivos del juego ni su carpeta de build" : "Vuelve a construir la app con el nxnative actual")
+                                } else {
+                                    Text(engineChain == nil ? "Shaders \(g.chain)" : "Al día")
+                                }
+                            }
+                        }
                     }
                     GridRow {
                         StatusTag(text: "Archivos")

@@ -247,6 +247,10 @@ struct ContentView: View {
             let parts = [ups.isEmpty ? nil : "\(ups.count) update\(ups.count == 1 ? "" : "s") (v\(ups.map(String.init).joined(separator: ", v")))",
                          dlc == 0 ? nil : "\(dlc) DLC"].compactMap { $0 }
             sourceRow("Dump", parts.isEmpty ? "Juego base" : parts.joined(separator: " · "), titleID: tid)
+        case .buildFolder(let b)?:
+            sourceRow("Carpeta de build", b.lastPathComponent, titleID: source?.titleID)
+            Text("No están los archivos del juego, pero sí lo que extrajo una build anterior: se construye desde ahí, sin prod.keys.")
+                .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         case .problem(let why)?:
             Label(why, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange)
                 .fixedSize(horizontal: false, vertical: true)
@@ -441,6 +445,15 @@ struct ContentView: View {
                 Toggle("RomFS aparte (IPA pequeña, push_romfs.sh)", isOn: $options.romfsSeparate)
                 Toggle("Mostrar FPS", isOn: $options.showFPS)
             }
+            if platform == .macApp {
+                Toggle(isOn: $options.seenShaders) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Build rápida: solo los shaders vistos")
+                        Text("Minutos en vez de horas. Solo los shaders que usaron las pruebas del perfil y los que faltaron al jugar: lo demás no se dibuja hasta una build completa. Juegos NVN con lista de shaders.")
+                            .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
             Toggle("Movimiento / giroscopio", isOn: $options.motion)
             Toggle("Conservar archivos extraídos", isOn: $options.keepExtracted)
             Toggle("Permitir NSP dañado", isOn: $options.allowDamaged)
@@ -484,9 +497,13 @@ struct ContentView: View {
     }
 
     private func startBuild() {
-        let dir = URL(fileURLWithPath: nspDir)
+        var dir = URL(fileURLWithPath: nspDir)
         var opts = options
-        if cloud != nil, buildLocally, opts.workDir.isEmpty {
+        if case .buildFolder(let b)? = source {
+            // La carpeta de build es la entrada y la de trabajo (el script no admite otra); la app sale a su lado.
+            dir = b
+            opts.workDir = b.path
+        } else if cloud != nil, buildLocally, opts.workDir.isEmpty {
             opts.workDir = CloudFolder.localWorkDir(for: dir).path
         }
         runner.start(settings: settings, nspDir: dir,
@@ -552,8 +569,9 @@ struct ContentView: View {
                             }
                         }
                     case .retry(let flag):
-                        Button("Construir igualmente (\(flag))") {
+                        Button(flag == "--no-seen-shaders" ? "Construir con todos los shaders" : "Construir igualmente (\(flag))") {
                             switch flag {
+                            case "--no-seen-shaders": options.seenShaders = false
                             case "--allow-other-metal": options.allowOtherMetal = true
                             case "--allow-shader-regressions": options.allowShaderRegressions = true
                             case "--allow-damaged": options.allowDamaged = true

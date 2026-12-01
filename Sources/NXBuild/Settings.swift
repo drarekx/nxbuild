@@ -40,6 +40,8 @@ struct BuildOptions {
     var allowOtherMetal = false
     var allowShaderRegressions = false
     var keepExtracted = true
+    /// --seen-shaders: solo los shaders que usaron las pruebas del perfil y los que faltaron al jugar (app de Mac).
+    var seenShaders = false
     var appName = ""
     var extraArgs = ""
     /// --work-dir: carpeta de build fuera de la nube (vacío = <title ID>_build en la carpeta del juego).
@@ -55,6 +57,7 @@ struct BuildOptions {
             if romfsSeparate { a += ["--romfs", "separate"] }
             if !showFPS { a.append("--no-show-fps") }
         }
+        if platform == .macApp, seenShaders { a.append("--seen-shaders") }
         if !motion { a.append("--no-motion") }
         if !keepExtracted { a.append("--no-keep-extracted") }
         if allowDamaged { a.append("--allow-damaged") }

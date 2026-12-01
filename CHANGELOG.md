@@ -15,4 +15,5 @@ Lo pendiente y las ideas están en [MEJORAS.md](MEJORAS.md). Aquí va lo que ya 
   `statfs`. Antes, una build en un disco externo podía pararse por «0 KB libres». Vale para todas las comprobaciones de
   espacio (build, mover juego, descargas y subidas de Filebox). (MEJORAS 56)
 - **Backlog actualizado** con las novedades de nxnative hasta `5d54b885` (MEJORAS 49–54) y de NX2Apple hasta `c69fe8ed`
-  (MEJORAS 55–67).
+  (MEJORAS 55–67), y otra vez con nxnative hasta `2b67b381` (MEJORAS 68–74). Con ese nxnative, los juegos construidos
+  antes del 1 dic 2026 hay que reconstruirlos: el formato de los shaders ha cambiado.

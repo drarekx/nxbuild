@@ -304,3 +304,43 @@ Ya hecho o no aplica: el motor ya no necesita .NET (es nuestra 49); el ajuste ma
 (la 46 queda obsoleta: los Joy-Con por Bluetooth se emparejan solos); el error 9120 de Apple (límite de 10 App ID a la
 semana) y todo lo de la app compartida de iPhone solo aplica si hacemos la 18/19; `DM_AUDIO_MIX` es solo iOS y es parche
 suyo; el «constructor experimental» `nxb` sigue apagado en su app (47, sin cambios).
+
+## Novedades de nxnative (revisión del 1 dic 2026, `5d54b885` → `2b67b381`)
+
+1322 commits. Unos 85 juegos nuevos (GTA III, Vice City y San Andreas, Skyrim, Hogwarts Legacy, Stray, Outer Wilds,
+Factorio, Switch Sports, Pokémon Rojo Fuego y Verde Hoja…) y mucho de NVN/Metal. El formato de los shaders ha cambiado
+4 veces (chains `10ac2c4528f3`, `2e49ffe21a39`, `3fe2e3787fdf`, `b94eb3685250`): los juegos construidos antes hay que
+reconstruirlos. Lo que afecta a NX Build:
+
+Orden sugerido: 68 y 69 (las que más se notan); luego 70, 71 y 72; 73 y 74 cuando haya tiempo.
+
+68. **Reconstruir desde la carpeta de build, sin NSP ni prod.keys** (`79347aa9`). `build_ipa_from_nsp.py` acepta como
+    entrada una carpeta `<id>_build` que tenga `extract/v*/ExeFS` y `RomFS.img`, sin paquete, NUP ni dump al lado. Esa
+    carpeta es también la de trabajo (`--work-dir` se omite o coincide). No pide claves. Ahora «Reconstruir»
+    (`ContentView.autoStartBuild`) necesita la carpeta de los NSP y, para NSP, prod.keys. En NX Build: si los archivos
+    de origen ya no están (disco desconectado, NSP borrados) pero queda la carpeta de build, construir desde ella y no
+    pedir claves. Encaja con «Liberar espacio» (7): no borrar `extract/` si se quiere poder reconstruir así.
+69. **Avisar de los juegos que hay que reconstruir** (amplía la 15). El `Info.plist` de cada app de Mac trae
+    `DMChain` (y `DMCommit`). Si su chain no es la del nxnative actual, sus shaders no valen y hay que reconstruir. En
+    NX Build: marca «Reconstruir» en la tarjeta de la biblioteca y un «Reconstruir todos los desactualizados». Las apps de
+    Vulkan/GL no llevan `DMChain`: no marcarlas por eso.
+70. **Comprobar el NUP antes de construir: `pack_nup.py <nup> --verify`** (`b635080f`). Comprueba el tamaño y el SHA-256
+    de cada archivo sin escribir nada y sale con 1 si hay alguno dañado. Es lo que pedía la 62: lanzarlo al elegir el
+    NUP (o como paso previo) y mostrar los archivos dañados.
+71. **DLC para un NUP que no los lleva dentro: `--aoc-dir <carpeta>`**. Con la 37 aceptamos NUP; falta dejar elegir una
+    carpeta de DLC y pasarla. La carpeta tiene que seguir existiendo (el motor la reutiliza en cada build).
+72. **Saber qué juego está abierto con `DM_EVENTS`** (`40cb5847`, `docs/frontends.md#session-events`). Al jugar, pasar
+    `DM_EVENTS=<archivo>`: el host escribe una línea JSON `start` (title ID, versión, commit, chain) y otra `end` con el
+    resultado (`quit`, `crash`, `gpu_lost`, `boot_failed`, señal o código de salida). En NX Build: «Jugando» en la
+    biblioteca y el modo consola, volver al frente al cerrar el juego (la 16) y, si fue un cuelgue, ofrecer abrir el log.
+73. **Amiibo.** El motor lee un dump de amiibo (`.bin` de la etiqueta NTAG215) con `DM_AMIIBO=<archivo>`, o en marcha
+    con `DM_CTL "amiibo <archivo>"` / `"amiibo-remove"` (`5c8e97be`, `docs/development.md`). En NX Build: elegir un
+    amiibo en las opciones de lanzamiento o un menú «Escanear amiibo» con el juego abierto.
+74. **Mods con código en Mac** (amplía la 31). Un mod con plugins `exefs/subsdk<N>` funciona si antes se prepara con
+    `scripts/prepare_mod.py <mod>` (deja el código en `<mod>/exefs/nxnative/`); su romfs va en `DM_ROMFS_OVERLAY`. En
+    NX Build: en la sección «Mods», preparar el mod al añadirlo.
+
+No hace falta tocar NX Build: las opciones nuevas para jugar (HDR `DM_HDR`, resolución de TV de Switch 2
+`DM_DISPLAY_RES`, rotación `DM_ROTATION`, mandos con la ventana sin foco `DM_PAD_BACKGROUND`, micrófono `DM_MIC`, 40 fps
+a 120 Hz) vienen en el `launcher.json` de cada app y NX Build ya lo lee (`LaunchSettings.swift`). Salen al reconstruir
+el juego (comprobarlo con una app nueva). La red local (`DM_NETWORK=lan`) no está en `settings.tsv`: solo por `env.txt`.

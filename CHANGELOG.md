@@ -2,7 +2,7 @@
 
 Lo pendiente y las ideas están en [MEJORAS.md](MEJORAS.md). Aquí va lo que ya está hecho, lo más nuevo primero.
 
-## Sin publicar (después de v1.7.1)
+## v1.7.2 (1 dic 2026)
 
 - **Reconstruir sin los NSP ni prod.keys.** Si en la carpeta del juego ya no están los archivos (borrados, disco
   desconectado) pero queda la carpeta de build de una build anterior con el juego extraído, NX Build construye desde

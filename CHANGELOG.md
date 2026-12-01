@@ -3,7 +3,7 @@
 Lo pendiente y las ideas están en [MEJORAS.md](MEJORAS.md); lo que cambia en nxnative y NX2Apple, en
 [NOVEDADES.md](NOVEDADES.md). Aquí va lo que ya está hecho, lo más nuevo primero.
 
-## Sin publicar
+## v1.7.3 (1 dic 2026)
 
 - **Cola de builds.** Con una build en marcha, «Reconstruir» de la biblioteca o del inicio ya no da error: el juego va a
   la cola. En Nueva build, mientras construye, «Añadir a la cola» guarda la build de la pantalla tal cual (plataforma y

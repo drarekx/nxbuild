@@ -112,4 +112,4 @@ hecho, en [CHANGELOG.md](CHANGELOG.md).
 - **Catálogo de juegos** que mejoran al reconstruir.
 - **Lista de juegos compatibles.**
 - **Solo en su fork:** reconstrucción rápida en ~15 s con «build seeds».
-- **En MEJORAS:** 55–67. Hechas en v1.7.2: 55 y 56. Sin publicar: 60.
+- **En MEJORAS:** 55–67. Hechas en v1.7.2: 55 y 56. Hecha en v1.7.3: 60.

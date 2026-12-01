@@ -74,8 +74,81 @@ final class BuildRunner {
 
     var isRunning: Bool { phase == .running }
 
-    func start(settings: AppSettings, nspDir: URL, keys: URL?, platform: Platform, options: BuildOptions) {
+    // MARK: - Cola
+
+    /// Builds que esperan turno, en orden. La primera empieza en cuanto termina la que está en marcha.
+    var queue: [BuildJob] = []
+    /// Cómo acabaron las builds de esta tanda de la cola (se vacía al empezar una tanda nueva).
+    var queueResults: [QueueResult] = []
+    /// Tras cancelar, la cola no sigue sola: espera a «Seguir con la cola».
+    var queuePaused = false
+    /// Nombre del juego que se está construyendo (vacío si no se sabe).
+    private(set) var currentTitle = ""
+    /// La build en marcha salió de la cola (o tiene la cola detrás): su resultado va al resumen.
+    private var inQueueRun = false
+    private var lastSettings: AppSettings?
+
+    /// Hay trabajo: una build en marcha o una cola que va a seguir. Para no actualizar ni salir a medias.
+    var isBusy: Bool { isRunning || (!queue.isEmpty && !queuePaused) }
+
+    /// Añade una build a la cola; si no hay nada en marcha, empieza ya. false si ese juego ya está en marcha o en cola.
+    @discardableResult
+    func enqueue(_ job: BuildJob, settings: AppSettings) -> Bool {
+        let running = isRunning ? (workDir ?? lastNSPDir)?.standardizedFileURL.path : nil
+        guard job.key != running, !queue.contains(where: { $0.key == job.key }) else { return false }
+        lastSettings = settings
+        if !isRunning, queue.isEmpty { queueResults = []; queuePaused = false }
+        queue.append(job)
+        if isRunning { inQueueRun = true } else if !queuePaused { startNext() }
+        return true
+    }
+
+    func removeFromQueue(_ id: BuildJob.ID) { queue.removeAll { $0.id == id } }
+
+    func moveInQueue(_ id: BuildJob.ID, by delta: Int) {
+        guard let i = queue.firstIndex(where: { $0.id == id }) else { return }
+        let j = i + delta
+        guard queue.indices.contains(j) else { return }
+        queue.swapAt(i, j)
+    }
+
+    func clearQueue() { queue = []; queuePaused = false }
+
+    func resumeQueue() { queuePaused = false; startNext() }
+
+    /// Empieza la siguiente de la cola. Una reconstrucción cuyo juego está abierto se salta (no se puede sustituir).
+    private func startNext() {
+        guard !isRunning, !queuePaused, let settings = lastSettings else { return }
+        while !queue.isEmpty {
+            let job = queue.removeFirst()
+            if let app = job.replacesApp,
+               NSWorkspace.shared.runningApplications.contains(where: { $0.bundleURL?.standardizedFileURL == app.standardizedFileURL }) {
+                queueResults.append(.init(title: job.title, outcome: .skipped("estaba abierto")))
+                continue
+            }
+            inQueueRun = true
+            start(settings: settings, nspDir: job.nspDir, keys: job.keys, platform: job.platform,
+                  options: job.options, title: job.title)
+            return
+        }
+        if inQueueRun { inQueueRun = false; notifyQueueDone() }
+    }
+
+    private func notifyQueueDone() {
+        guard lastSettings?.notifyOnFinish ?? true, !queueResults.isEmpty else { return }
+        let ok = queueResults.filter { $0.outcome == .done }.count
+        let bad = queueResults.count - ok
+        BuildNotifier.shared.notify(title: "Cola terminada",
+                                    body: "\(ok) hecha\(ok == 1 ? "" : "s")" + (bad > 0 ? ", \(bad) sin terminar" : ""),
+                                    success: bad == 0)
+    }
+
+    func start(settings: AppSettings, nspDir: URL, keys: URL?, platform: Platform, options: BuildOptions, title: String? = nil) {
         guard !isRunning else { return }
+        lastSettings = settings
+        currentTitle = title ?? nspDir.lastPathComponent
+        // A mano, desde Nueva build: aviso normal, salvo que haya cola detrás (entonces va al resumen y la cola sigue).
+        if title == nil { inQueueRun = !queue.isEmpty && !queuePaused }
         stages = []; totalStages = 0; current = CurrentProgress(); log = []
         startedAt = Date(); finishedAt = nil; lastNSPDir = nspDir; cancelRequested = false
         failure = nil; lastKeys = keys
@@ -197,8 +270,24 @@ final class BuildRunner {
             failure = BuildFailureClassifier.classify(
                 log: raw, inputs: .init(nspDir: lastNSPDir?.path ?? "", keysPath: lastKeys?.path ?? ""))
         }
-        if notify, !cancelRequested {
-            let game = lastNSPDir?.lastPathComponent ?? "La build"
+        // En una tanda de la cola: se apunta el resultado y se avisa solo al final (o si se cancela).
+        let queued = inQueueRun
+        if queued {
+            let outcome: QueueResult.Outcome = code == 0 ? .done
+                : cancelRequested ? .cancelled : .failed(failure?.title ?? "código \(code)")
+            queueResults.append(.init(title: currentTitle, outcome: outcome))
+            if cancelRequested { queuePaused = !queue.isEmpty }
+        }
+        if queued, !queue.isEmpty {
+            if !queuePaused { Task { try? await Task.sleep(for: .seconds(2)); self.startNext() } }
+            return
+        }
+        // Una tanda de una sola build avisa como una build normal.
+        let summary = queued && queueResults.count > 1
+        if queued { inQueueRun = false }
+        if summary { notifyQueueDone() }
+        if notify, !cancelRequested, !summary {
+            let game = currentTitle.isEmpty ? "La build" : currentTitle
             if code == 0 {
                 BuildNotifier.shared.notify(title: "Build terminada", body: "\(game) · \(targetLabel)", success: true)
             } else {

@@ -496,7 +496,8 @@ struct ContentView: View {
         }
     }
 
-    private func startBuild() {
+    /// La build que piden los ajustes de la pantalla: la misma para empezar ya o para la cola.
+    private func currentJob() -> BuildJob {
         var dir = URL(fileURLWithPath: nspDir)
         var opts = options
         if case .buildFolder(let b)? = source {
@@ -506,9 +507,19 @@ struct ContentView: View {
         } else if cloud != nil, buildLocally, opts.workDir.isEmpty {
             opts.workDir = CloudFolder.localWorkDir(for: dir).path
         }
-        runner.start(settings: settings, nspDir: dir,
-                     keys: keysPath.isEmpty || source?.needsKeys == false ? nil : URL(fileURLWithPath: keysPath),
-                     platform: platform, options: opts)
+        let name = options.appName.trimmingCharacters(in: .whitespaces)
+        return BuildJob(title: name.isEmpty ? URL(fileURLWithPath: nspDir).lastPathComponent : name, nspDir: dir,
+                        keys: keysPath.isEmpty || source?.needsKeys == false ? nil : URL(fileURLWithPath: keysPath),
+                        platform: platform, options: opts)
+    }
+
+    private func startBuild() {
+        let j = currentJob()
+        runner.start(settings: settings, nspDir: j.nspDir, keys: j.keys, platform: j.platform, options: j.options)
+    }
+
+    private func enqueueBuild() {
+        if !runner.enqueue(currentJob(), settings: settings) { dropMessage = "Este juego ya está en marcha o en la cola." }
     }
 
     /// La carpeta del juego está en la nube: codesign fallará al final. Por defecto se construye en ~/NX Build.
@@ -568,7 +579,8 @@ struct ContentView: View {
                                 keysPath = u.path
                             }
                         }
-                    case .retry(let flag):
+                    case .retry(let flag) where runner.lastNSPDir?.standardizedFileURL == currentJob().nspDir.standardizedFileURL:
+                        // Solo si la build fallida es la de esta pantalla (en una cola puede ser otro juego).
                         Button(flag == "--no-seen-shaders" ? "Construir con todos los shaders" : "Construir igualmente (\(flag))") {
                             switch flag {
                             case "--no-seen-shaders": options.seenShaders = false
@@ -577,9 +589,10 @@ struct ContentView: View {
                             case "--allow-damaged": options.allowDamaged = true
                             default: break
                             }
-                            startBuild()
+                            if runner.isBusy { enqueueBuild() } else { startBuild() }
                         }
                         .disabled(nspDir.isEmpty)
+                    case .retry: EmptyView()
                     }
                 }
                 if let log = f.logFile {
@@ -593,8 +606,11 @@ struct ContentView: View {
         .background(.red.opacity(0.08), in: .rect(cornerRadius: 8))
     }
 
-    private var canBuild: Bool {
-        !nspDir.isEmpty && settings.pythonOK && settings.scriptOK && !runner.isRunning && !sourceBlocks
+    private var canBuild: Bool { canQueue && !runner.isBusy }
+
+    /// Lo mismo que para construir, salvo que no haya otra build en marcha.
+    private var canQueue: Bool {
+        !nspDir.isEmpty && settings.pythonOK && settings.scriptOK && !sourceBlocks
             && (metal?.matches ?? true || options.allowOtherMetal)
     }
 
@@ -607,6 +623,15 @@ struct ContentView: View {
                     Label("Cancelar", systemImage: "stop.fill").frame(maxWidth: .infinity)
                 }
                 .controlSize(.large)
+            }
+            if runner.isBusy {
+                // Hay una build o la cola va a seguir: lo nuevo espera su turno.
+                Button { enqueueBuild() } label: {
+                    Label("Añadir a la cola", systemImage: "text.badge.plus").frame(maxWidth: .infinity)
+                }
+                .controlSize(.large)
+                .disabled(!canQueue)
+                .help("Se construye cuando terminen las que van delante")
             } else {
                 Button {
                     startBuild()
@@ -638,6 +663,10 @@ struct ContentView: View {
             statusHeader
                 .padding(16)
             Divider()
+            if showQueue {
+                queuePanel.padding(16)
+                Divider()
+            }
             if case .failed = runner.phase, let f = runner.failure {
                 failureCard(f)
                     .padding(16)
@@ -657,6 +686,9 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 statusTitle
+                if runner.phase != .idle, !runner.currentTitle.isEmpty {
+                    Text(runner.currentTitle).font(.title3).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                }
                 Spacer()
                 if let start = runner.startedAt {
                     TimelineView(.periodic(from: .now, by: 1)) { ctx in
@@ -699,6 +731,73 @@ struct ContentView: View {
                     }
                 }
             }
+        }
+    }
+
+    /// La cola se ve si hay algo esperando o si una tanda de varias acaba de terminar.
+    private var showQueue: Bool { !runner.queue.isEmpty || runner.queueResults.count > 1 }
+
+    private var queuePanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(runner.queue.isEmpty ? "Cola terminada" : "En cola · \(runner.queue.count)")
+                    .font(.headline)
+                if runner.queuePaused {
+                    StatusTag(text: "En pausa", color: .orange)
+                }
+                Spacer()
+                if runner.queuePaused, !runner.isRunning {
+                    Button("Seguir con la cola") { runner.resumeQueue() }.buttonStyle(.borderedProminent)
+                }
+                if !runner.queue.isEmpty {
+                    Button("Vaciar") { runner.clearQueue() }
+                } else {
+                    Button("Ocultar") { runner.queueResults = [] }
+                }
+            }
+            if runner.queuePaused {
+                Text("Has cancelado una build: la cola espera. Sigue cuando quieras o vacíala.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(runner.queueResults) { r in
+                HStack(spacing: 8) {
+                    switch r.outcome {
+                    case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    case .failed: Image(systemName: "xmark.octagon.fill").foregroundStyle(.red)
+                    case .cancelled: Image(systemName: "xmark.circle").foregroundStyle(.secondary)
+                    case .skipped: Image(systemName: "forward.fill").foregroundStyle(.orange)
+                    }
+                    Text(r.title).lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    Text(outcomeText(r.outcome)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                .font(.callout)
+            }
+            ForEach(Array(runner.queue.enumerated()), id: \.element.id) { i, j in
+                HStack(spacing: 8) {
+                    Text("\(i + 1)").font(.caption.monospaced().bold()).foregroundStyle(Color.egluuText).frame(width: 18)
+                    Text(j.title).lineLimit(1).truncationMode(.middle)
+                    Text(j.platform == .macApp ? "app" : "IPA").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button { runner.moveInQueue(j.id, by: -1) } label: { Image(systemName: "chevron.up") }
+                        .disabled(i == 0).help("Subir")
+                    Button { runner.moveInQueue(j.id, by: 1) } label: { Image(systemName: "chevron.down") }
+                        .disabled(i == runner.queue.count - 1).help("Bajar")
+                    Button { runner.removeFromQueue(j.id) } label: { Image(systemName: "xmark.circle.fill") }
+                        .foregroundStyle(.secondary).help("Quitar de la cola")
+                }
+                .buttonStyle(.borderless)
+                .font(.callout)
+            }
+        }
+    }
+
+    private func outcomeText(_ o: QueueResult.Outcome) -> String {
+        switch o {
+        case .done: "Hecha"
+        case .failed(let why): why
+        case .cancelled: "Cancelada"
+        case .skipped(let why): "Saltada: " + why
         }
     }
 

@@ -162,8 +162,8 @@ final class Updater {
     // MARK: - Instalar
 
     private func install(_ release: Release, token: String?) async {
-        if BuildRunner.active?.isRunning == true {
-            alert("Hay una build en marcha", "Actualiza cuando termine: al actualizar, la app se cierra.")
+        if BuildRunner.active?.isBusy == true {
+            alert("Hay una build en marcha", "Actualiza cuando termine (y la cola, si hay): al actualizar, la app se cierra.")
             return
         }
         let appURL = Bundle.main.bundleURL

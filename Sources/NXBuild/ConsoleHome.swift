@@ -393,12 +393,14 @@ struct HomeView: View {
                                 Button("Opciones de lanzamiento…") { optionsFor = g }.disabled(!g.hasLaunchSettings)
                                 Button("Partidas en la nube…") { cloudFor = g }
                                 Button("Ver en la biblioteca") { openLibrary(g.id, false) }
-                                Button("Reconstruir") {
-                                    if let why = Rebuild.request(g, library: library, inbox: inbox, runner: runner) {
-                                        rebuildError = why
-                                    } else { open(.build) }
+                                Button(runner.isBusy ? "Reconstruir (a la cola)" : "Reconstruir") {
+                                    Task {
+                                        if let why = await Rebuild.start(g, library: library, inbox: inbox, runner: runner, settings: settings) {
+                                            rebuildError = why
+                                        } else { open(.build) }
+                                    }
                                 }
-                                .disabled(runner.isRunning || Rebuild.folder(of: g.url) == nil)
+                                .disabled(Rebuild.folder(of: g.url) == nil)
                                 Button("Subir a Filebox") { uploads.upload(g, store: store); openLibrary(g.id, false) }
                                     .disabled(!store.isConfigured || uploads.state(g)?.isActive == true)
                                 Picker("Portada", selection: Binding(get: { Covers.shared.choice(for: g) },

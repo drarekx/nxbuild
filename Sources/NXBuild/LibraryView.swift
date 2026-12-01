@@ -36,6 +36,9 @@ struct LibraryView: View {
     @State private var error: String?
     @State private var refreshTick = 0   // repinta estados tras cerrar una hoja
     @State private var engineChain: String?   // cadena de shaders del nxnative de Ajustes, para «motor nuevo»
+    @State private var picking = false         // eligiendo juegos para reconstruir en cola
+    @State private var picked: Set<String> = []
+    @State private var rebuildable: Set<String> = []   // los que tienen con qué reconstruirse
     @State private var allowFor: LibraryGame?   // pide permiso para quitar la marca de cuarentena y jugar
     @State private var copyOffer: (game: LibraryGame, why: String, protected: Bool)?   // no se pudo quitar: ofrecer copia limpia
     @State private var busy: Busy?               // quitando la marca o copiando: ventana de progreso encima
@@ -133,6 +136,13 @@ struct LibraryView: View {
                     .font(.caption.monospaced()).foregroundStyle(.secondary)
             }
             Spacer()
+            if picking {
+                pickBar
+            } else {
+                Button { startPicking() } label: { Label("Reconstruir varios", systemImage: "checklist") }
+                    .help("Elegir varios juegos y reconstruirlos uno detrás de otro")
+                    .disabled(library.games.isEmpty)
+            }
             TextField("Buscar juego", text: $search)
                 .textFieldStyle(.roundedBorder).frame(maxWidth: 220)
             Menu {
@@ -151,6 +161,18 @@ struct LibraryView: View {
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut("n", modifiers: .command)
         }
+    }
+
+    @ViewBuilder private var pickBar: some View {
+        let outdated = library.games.filter { rebuildable.contains($0.id) && EngineChain.isOutdated($0, current: engineChain) }
+        Text("\(picked.count) elegido\(picked.count == 1 ? "" : "s")").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+        if !outdated.isEmpty {
+            Button("Con motor viejo (\(outdated.count))") { picked.formUnion(outdated.map(\.id)) }
+                .help("Elegir los juegos construidos con otra cadena de shaders")
+        }
+        Button("Cancelar") { picking = false; picked = [] }
+        Button { enqueuePicked() } label: { Label("A la cola", systemImage: "text.badge.plus") }
+            .buttonStyle(.borderedProminent).disabled(picked.isEmpty)
     }
 
     private func addFolder() {
@@ -193,10 +215,45 @@ struct LibraryView: View {
         }
     }
 
-    /// Abre Nueva build con la carpeta del juego y la arranca sola (app de Mac). La app nueva sustituye a la vieja.
+    /// Abre Nueva build con la carpeta del juego y la arranca sola (app de Mac); si ya hay una build, va a la cola.
+    /// La app nueva sustituye a la vieja.
     private func rebuild(_ g: LibraryGame) {
-        if let why = Rebuild.request(g, library: library, inbox: inbox, runner: runner) { rebuildError = why; return }
-        showBuild = true
+        Task {
+            if let why = await Rebuild.start(g, library: library, inbox: inbox, runner: runner, settings: settings) {
+                rebuildError = why; return
+            }
+            showBuild = true
+        }
+    }
+
+    // MARK: - Reconstruir varios
+
+    private func startPicking() {
+        picked = []; picking = true
+        let games = library.games
+        Task {
+            rebuildable = await Task.detached { Set(games.filter { Rebuild.folder(of: $0.url) != nil }.map(\.id)) }.value
+        }
+    }
+
+    private func togglePick(_ g: LibraryGame) {
+        guard rebuildable.contains(g.id) else { return }
+        if picked.contains(g.id) { picked.remove(g.id) } else { picked.insert(g.id) }
+    }
+
+    /// Los elegidos, en el orden de la biblioteca, a la cola.
+    private func enqueuePicked() {
+        let games = library.games.filter { picked.contains($0.id) }
+        Task {
+            let problems = await Rebuild.enqueue(games, library: library, runner: runner, settings: settings)
+            picking = false; picked = []
+            if !problems.isEmpty {
+                let added = games.count - problems.count
+                rebuildError = (added > 0 ? "Añadidos a la cola: \(added). " : "") + "No se han podido añadir:\n"
+                    + problems.map { "· \($0.name): \($0.why)" }.joined(separator: "\n")
+            }
+            if problems.count < games.count { showBuild = true }
+        }
     }
 
     private func askMove(_ g: LibraryGame) {
@@ -268,9 +325,9 @@ struct LibraryView: View {
     }
 
     private func card(_ g: LibraryGame) -> some View {
-        let isSel = current?.id == g.id
+        let isSel = picking ? picked.contains(g.id) : current?.id == g.id
         let cloud = CloudStatus(g)
-        return Button { selected = g.id } label: {
+        return Button { if picking { togglePick(g) } else { selected = g.id } } label: {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack(alignment: .bottomLeading) {
                     Rectangle().fill(isSel ? Color.egluuSoft : Color(nsColor: .controlBackgroundColor))
@@ -306,9 +363,17 @@ struct LibraryView: View {
             }
             .contentShape(Rectangle())
             .overlay { Rectangle().strokeBorder(isSel ? Color.egluu : Color(nsColor: .separatorColor), lineWidth: isSel ? 2 : 1) }
+            .overlay(alignment: .topTrailing) {
+                if picking {
+                    Image(systemName: picked.contains(g.id) ? "checkmark.circle.fill" : "circle")
+                        .font(.title2).foregroundStyle(picked.contains(g.id) ? Color.egluu : .secondary)
+                        .padding(8)
+                }
+            }
+            .opacity(picking && !rebuildable.contains(g.id) ? 0.4 : 1)
         }
         .buttonStyle(.plain)
-        .simultaneousGesture(TapGesture(count: 2).onEnded { play(g) })
+        .simultaneousGesture(TapGesture(count: 2).onEnded { if !picking { play(g) } })
         .help(g.path.replacingOccurrences(of: NSHomeDirectory(), with: "~") + " · doble clic para jugar")
         .contextMenu {
             Button("Jugar") { play(g) }
@@ -317,8 +382,8 @@ struct LibraryView: View {
             if g.isQuarantined { Button("Permitir abrir") { allow(g, thenPlay: false) }.disabled(busy != nil) }
             Button("Subir a Filebox") { selected = g.id; uploads.upload(g, store: filebox) }
                 .disabled(!filebox.isConfigured || uploads.state(g)?.isActive == true)
-            Button("Reconstruir") { rebuild(g) }
-                .disabled(runner.isRunning || Rebuild.folder(of: g.url) == nil)
+            Button(runner.isBusy ? "Reconstruir (a la cola)" : "Reconstruir") { rebuild(g) }
+                .disabled(Rebuild.folder(of: g.url) == nil)
             Divider()
             Button("Mover a otro disco…") { askMove(g) }.disabled(busy != nil)
             Button("Mostrar en Finder") { NSWorkspace.shared.activateFileViewerSelecting([g.url]) }
@@ -409,8 +474,8 @@ struct LibraryView: View {
                                     Text("Hay un nxnative más nuevo: sigue funcionando, pero reconstruido tendrá sus arreglos.")
                                         .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                                     Text("Shaders \(g.chain) → \(engineChain ?? "?")").font(.caption.monospaced()).foregroundStyle(.secondary)
-                                    Button("Reconstruir") { rebuild(g) }.buttonStyle(.link)
-                                        .disabled(runner.isRunning || Rebuild.folder(of: g.url) == nil)
+                                    Button(runner.isBusy ? "Reconstruir (a la cola)" : "Reconstruir") { rebuild(g) }.buttonStyle(.link)
+                                        .disabled(Rebuild.folder(of: g.url) == nil)
                                         .help(Rebuild.folder(of: g.url) == nil ? "No están los archivos del juego ni su carpeta de build" : "Vuelve a construir la app con el nxnative actual")
                                 } else {
                                     Text(engineChain == nil ? "Shaders \(g.chain)" : "Al día")
@@ -423,8 +488,8 @@ struct LibraryView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Button("Mostrar en Finder") { NSWorkspace.shared.activateFileViewerSelecting([g.url]) }
                             Button("Mover a otro disco…") { askMove(g) }.disabled(busy != nil)
-                            Button("Reconstruir") { rebuild(g) }
-                                .disabled(runner.isRunning || Rebuild.folder(of: g.url) == nil)
+                            Button(runner.isBusy ? "Reconstruir (a la cola)" : "Reconstruir") { rebuild(g) }
+                                .disabled(Rebuild.folder(of: g.url) == nil)
                                 .help("Vuelve a construir la app con el nxnative actual y los archivos del juego de su carpeta")
                             Button("Log") { NSWorkspace.shared.open(g.logURL) }.disabled(!fm.fileExists(atPath: g.logURL.path))
                             Button("Carpeta de partidas") { NSWorkspace.shared.open(g.saveURL) }.disabled(!fm.fileExists(atPath: g.saveURL.path))

@@ -62,16 +62,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     /// Cerrar la ventana no sale mientras hay una build: sigue en segundo plano y el Dock vuelve a abrirla.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        MainActor.assumeIsolated { !(BuildRunner.active?.isRunning ?? false) }
+        MainActor.assumeIsolated { !(BuildRunner.active?.isBusy ?? false) }
     }
 
     /// Salir con una build en marcha la para entera (todo su grupo de procesos), tras confirmarlo.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         MainActor.assumeIsolated {
-            guard let runner = BuildRunner.active, runner.isRunning else { return .terminateNow }
+            guard let runner = BuildRunner.active, runner.isBusy else { return .terminateNow }
             let alert = NSAlert()
-            alert.messageText = "Hay una build en marcha"
-            alert.informativeText = "Si sales, se para la build y todos los procesos que ha lanzado."
+            alert.messageText = runner.isRunning ? "Hay una build en marcha" : "Hay builds en la cola"
+            alert.informativeText = (runner.isRunning ? "Si sales, se para la build y todos los procesos que ha lanzado." : "Si sales, no se construyen.")
+                + (runner.queue.isEmpty ? "" : " La cola (\(runner.queue.count)) se pierde.")
             alert.addButton(withTitle: "Parar y salir")
             alert.addButton(withTitle: "Seguir")
             alert.alertStyle = .warning

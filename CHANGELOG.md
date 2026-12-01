@@ -3,6 +3,16 @@
 Lo pendiente y las ideas están en [MEJORAS.md](MEJORAS.md); lo que cambia en nxnative y NX2Apple, en
 [NOVEDADES.md](NOVEDADES.md). Aquí va lo que ya está hecho, lo más nuevo primero.
 
+## Sin publicar
+
+- **Cola de builds.** Con una build en marcha, «Reconstruir» de la biblioteca o del inicio ya no da error: el juego va a
+  la cola. En Nueva build, mientras construye, «Añadir a la cola» guarda la build de la pantalla tal cual (plataforma y
+  opciones). En la biblioteca, «Reconstruir varios» deja elegir juegos (y «Con motor viejo» marca los construidos con
+  otra cadena de shaders) y los mete en la cola. Se construyen uno detrás de otro; el panel de progreso muestra la cola
+  (subir, bajar, quitar, vaciar) y, al acabar una tanda, cómo fue cada una. Una que falla no para la cola; cancelar sí
+  la pone en pausa hasta «Seguir con la cola». Si al llegarle el turno el juego está abierto, se salta. Con cola, avisa
+  una vez al final. La cola vive mientras la app está abierta: salir o actualizar lo avisa. (MEJORAS 60)
+
 ## v1.7.2 (1 dic 2026)
 
 - **Reconstruir sin los NSP ni prod.keys.** Si en la carpeta del juego ya no están los archivos (borrados, disco

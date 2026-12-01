@@ -275,7 +275,7 @@ Orden sugerido: 55, 56 y 58 (rápidas); luego 57, 61 y 59; la cola (60) y el cat
     apagado a propósito: el Modo Juego baja el reloj de la GPU en algunos Mac (`dm/mac/pack_app.py:125`). Por eso debe
     ser opcional, apagada por defecto y con ese aviso. Ojo: quitar antes los `._` y no tocar apps firmadas con un
     certificado propio. Commit `849de743`.
-60. **Cola de builds.** «Construir seleccionados» mete varios juegos en una cola que se arranca a mano, y se construyen
+60. ✅ **Hecho (1 dic 2026):** cola en `BuildRunner` (`BuildQueue.swift`), «Reconstruir varios» en la biblioteca con atajo «Con motor viejo», «Añadir a la cola» en Nueva build y la cola en el panel de progreso. **Cola de builds.** «Construir seleccionados» mete varios juegos en una cola que se arranca a mano, y se construyen
     uno detrás de otro. En NX Build: selección múltiple en la biblioteca (`CollectionView`), una cola en `BuildRunner` y
     su estado en la vista de progreso. Commits `513749ed`, `1d23a932`.
 61. **Limpiar después de construir** (amplía la 7). Al terminar, borran lo que solo servía para esa build (el `RomFS.img`
@@ -320,7 +320,7 @@ Orden sugerido: 68 y 69 (las que más se notan); luego 70, 71 y 72; 73 y 74 cuan
     (`ContentView.autoStartBuild`) necesita la carpeta de los NSP y, para NSP, prod.keys. En NX Build: si los archivos
     de origen ya no están (disco desconectado, NSP borrados) pero queda la carpeta de build, construir desde ella y no
     pedir claves. Encaja con «Liberar espacio» (7): no borrar `extract/` si se quiere poder reconstruir así.
-69. ✅ **Hecho (1 dic 2026):** etiqueta «Motor nuevo» y fila «Motor» en la biblioteca (`EngineChain`). Falta «Reconstruir todos», que necesita la cola (60). **Avisar de los juegos que hay que reconstruir** (amplía la 15). El `Info.plist` de cada app de Mac trae
+69. ✅ **Hecho (1 dic 2026):** etiqueta «Motor nuevo» y fila «Motor» en la biblioteca (`EngineChain`). «Reconstruir todos» los de motor viejo: hecho con la cola (60). **Avisar de los juegos que hay que reconstruir** (amplía la 15). El `Info.plist` de cada app de Mac trae
     `DMChain` (y `DMCommit`). Si su chain no es la del nxnative actual, la app sigue funcionando (lleva su motor dentro), pero reconstruida tiene los arreglos nuevos. En
     NX Build: marca «Reconstruir» en la tarjeta de la biblioteca y un «Reconstruir todos los desactualizados». Las apps de
     Vulkan/GL no llevan `DMChain`: no marcarlas por eso.

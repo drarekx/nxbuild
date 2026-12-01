@@ -5,6 +5,8 @@ import Testing
 /// Mensajes reales del script (o de las herramientas que lanza) → el tipo de fallo que debe salir.
 struct BuildFailureTests {
     static let cases: [(String, BuildFailure.Kind)] = [
+        ("[RED] /Juegos/Mario.nup: data/a.bin does not match its size or SHA-256 (damaged file)", .damagedNUP),
+        ("[RED] /Juegos/Mario.nup: 1,000 bytes, its header says 2,000 (copied or downloaded partly?)", .damagedNUP),
         ("[RED] this Python (/usr/local/bin/python3) is an Intel one running under Rosetta, and the tools it starts would run as Intel code too", .rosetta),
         ("[RED] the shader translator does not run (No .NET runtime): it needs the .NET 10 runtime", .translator),
         ("[RED] the current Python (/x/python3) is missing modules: lz4.block, capstone", .pythonModules),

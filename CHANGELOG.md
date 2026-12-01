@@ -3,6 +3,13 @@
 Lo pendiente y las ideas están en [MEJORAS.md](MEJORAS.md); lo que cambia en nxnative y NX2Apple, en
 [NOVEDADES.md](NOVEDADES.md). Aquí va lo que ya está hecho, lo más nuevo primero.
 
+## Sin publicar
+
+- **Comprobar un NUP.** Con un `.nup` elegido, «Comprobar el NUP» lee el contenedor entero y compara el tamaño y el
+  SHA-256 de cada archivo, sin escribir nada (`pack_nup.py --verify`, nxnative `b635080f` o posterior). Muestra el
+  progreso, se puede cancelar y, si algo falla, dice cuántos archivos están dañados y cuáles. Es a mano porque tarda lo
+  que tarde leer el disco. Si una build para por un NUP dañado, el error lo explica y ofrece comprobarlo. (MEJORAS 62 y 70)
+
 ## v1.7.3 (1 dic 2026)
 
 - **Cola de builds.** Con una build en marcha, «Reconstruir» de la biblioteca o del inicio ya no da error: el juego va a

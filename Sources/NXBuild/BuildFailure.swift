@@ -8,7 +8,7 @@ import Foundation
 struct BuildFailure: Equatable {
     enum Kind: String {
         case driveMissing, rosetta, pythonModules, translator, tools, iosSDK, cltSelected, metalMissing
-        case otherMetal, shaderRegression, damagedNSP, a32Program
+        case otherMetal, shaderRegression, damagedNSP, damagedNUP, a32Program
         case keysMissing, keysOld, severalGames, noGame, updateMissing, diskFull, cloudFolder
         case unsupportedShaders, language, seenShaders, unknown
     }
@@ -18,6 +18,7 @@ struct BuildFailure: Equatable {
         case openSettings
         case retry(flag: String)   // vuelve a construir con un --allow-*
         case chooseKeys            // elegir otro prod.keys
+        case verifyNUP             // comprobar el NUP entero (pack_nup.py --verify)
     }
 
     var kind: Kind
@@ -43,6 +44,7 @@ enum BuildFailureClassifier {
         (.tools, "tools not found: |spirv-cross is missing|dotnet not found|glslangValidator not found|the shader translator is missing"),
         (.otherMetal, "Metal compiler is not the one the shaders were tested with"),
         (.shaderRegression, "a change to the translation chain broke them"),
+        (.damagedNUP, "\\.nup: .*(\\(damaged file\\)|copied or downloaded partly\\?)"),
         (.damagedNSP, "files fail the NCA's hash check|hash check failed: "),
         (.a32Program, "is a 32-bit ARM program"),
         (.keysMissing, "(?m)^\\[RED\\] no such file: "),
@@ -113,6 +115,8 @@ enum BuildFailureClassifier {
             ("Shaders que antes funcionaban ahora fallan", "Un cambio del traductor los rompió (lista en logs/shader_regressions.log). Puedes construir sin ellos.", [.retry(flag: "--allow-shader-regressions")])
         case .damagedNSP:
             ("NSP dañado", "Hay archivos que no pasan la comprobación de hash: copia incompleta o descarga rota. Vuelve a copiarlo, o construye igualmente con los archivos tal cual.", [.retry(flag: "--allow-damaged")])
+        case .damagedNUP:
+            ("NUP dañado", "El contenedor no coincide con su SHA-256: copia incompleta o descarga rota. Compruébalo entero para ver qué archivos fallan y vuelve a copiarlo o descargarlo.", [.verifyNUP])
         case .a32Program:
             ("Juego de 32 bits", "Es un programa ARM de 32 bits: nxnative solo convierte juegos de 64 bits. No se puede construir.", [])
         case .keysMissing:

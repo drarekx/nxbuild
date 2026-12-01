@@ -282,7 +282,7 @@ Orden sugerido: 55, 56 y 58 (rápidas); luego 57, 61 y 59; la cola (60) y el cat
     duplicado de `extract/` cuando ya está en la app, la carpeta de staging) y dejan las cachés que sirven para la
     siguiente (ExeFS, `patched_*`, `shader/`, PSO, `logs/`, `profile/`, `run/`). Cuidado con los enlaces duros: no borrar
     ni cambiar un archivo con `st_nlink > 1` sin copiarlo antes. Commit `591ae29e` (`PostBuildCleanup.swift`).
-62. **Comprobar un NUP antes de construir.** Verifican el SHA-256 de la tabla de contenidos del NUP y explican cuándo una
+62. ✅ **Hecho (1 dic 2026, con la 70):** botón «Comprobar el NUP» y fallo «NUP dañado». **Comprobar un NUP antes de construir.** Verifican el SHA-256 de la tabla de contenidos del NUP y explican cuándo una
     build para por un NUP o una RomFS dañados. En NX Build: en la comprobación previa de la 37 y en `BuildFailure.swift`.
     Commit `9b01fa5f`.
 63. **Marcar cada opción que no está en su valor probado** (amplía la 34). Un punto al lado y «Usar valores probados»
@@ -324,7 +324,7 @@ Orden sugerido: 68 y 69 (las que más se notan); luego 70, 71 y 72; 73 y 74 cuan
     `DMChain` (y `DMCommit`). Si su chain no es la del nxnative actual, la app sigue funcionando (lleva su motor dentro), pero reconstruida tiene los arreglos nuevos. En
     NX Build: marca «Reconstruir» en la tarjeta de la biblioteca y un «Reconstruir todos los desactualizados». Las apps de
     Vulkan/GL no llevan `DMChain`: no marcarlas por eso.
-70. **Comprobar el NUP antes de construir: `pack_nup.py <nup> --verify`** (`b635080f`). Comprueba el tamaño y el SHA-256
+70. ✅ **Hecho (1 dic 2026):** «Comprobar el NUP» en Nueva build (a mano: lee todo el archivo), con progreso, cancelar y la lista de archivos dañados (`NupVerify.swift`); una build que para por un NUP dañado lo ofrece. **Comprobar el NUP antes de construir: `pack_nup.py <nup> --verify`** (`b635080f`). Comprueba el tamaño y el SHA-256
     de cada archivo sin escribir nada y sale con 1 si hay alguno dañado. Es lo que pedía la 62: lanzarlo al elegir el
     NUP (o como paso previo) y mostrar los archivos dañados.
 71. **DLC para un NUP que no los lleva dentro: `--aoc-dir <carpeta>`**. Con la 37 aceptamos NUP; falta dejar elegir una
@@ -375,7 +375,7 @@ Orden sugerido: 75 y 76 (el motor ya lo hace todo); luego 77, 84 y 81; el resto 
     (`ec.nintendo.com/apps/<title ID>/US`), y el icono del propio juego sacado del `control.nacp` sin conexión cuando no
     hay portada (va con la 57).
 81. **Biblioteca con los juegos construidos primero** y los que faltan por construir en gris.
-82. **Añadir juegos a la cola mientras hay una build en marcha** (amplía la 60). (#1282)
+82. ✅ **Hecho (1 dic 2026, v1.7.3, con la 60).** **Añadir juegos a la cola mientras hay una build en marcha** (amplía la 60). (#1282)
 83. **Informe de fallo con el resumen del cuelgue** (amplía la 8). Al copiar el diagnóstico, adjuntan el final del log
     de la partida y un resumen del cuelgue. Con `DM_EVENTS` (72) el evento `end` ya dice si fue `crash`, la señal o el
     código de salida.

@@ -25,6 +25,7 @@ struct ContentView: View {
     @State private var keyChecking = false
     @State private var cloud: CloudFolder.Info?
     @State private var buildLocally = false
+    @State private var nupCheck = NupVerifier()
     @Environment(BuildInbox.self) private var inbox
 
     var body: some View {
@@ -44,6 +45,7 @@ struct ContentView: View {
         .task(id: nspDir) { await runCloudCheck() }
         .task(id: nspDir) { await scanSelection() }
         .task(id: nspDir) { await detectSource() }
+        .onChange(of: nspDir) { nupCheck.reset() }
         .onChange(of: deps.checking) { _, checking in
             if !checking { Task { metal = await MetalCheck.run(repoPath: settings.repoPath) } }
         }
@@ -243,6 +245,7 @@ struct ContentView: View {
         switch source {
         case .nup(let u)?:
             sourceRow("NUP", u.lastPathComponent, titleID: source?.titleID)
+            if NupVerifier.supported(repoPath: settings.repoPath) { nupCheckView(u) }
         case .dump(let tid, let ups, let dlc)?:
             let parts = [ups.isEmpty ? nil : "\(ups.count) update\(ups.count == 1 ? "" : "s") (v\(ups.map(String.init).joined(separator: ", v")))",
                          dlc == 0 ? nil : "\(dlc) DLC"].compactMap { $0 }
@@ -257,6 +260,56 @@ struct ContentView: View {
         default:
             if GameSource.isSwitch2(selection?.appID) { switch2Tag }
         }
+    }
+
+    /// Comprobar el NUP entero (MEJORAS 62 y 70): a mano, porque lee todo el archivo.
+    @ViewBuilder private func nupCheckView(_ u: URL) -> some View {
+        switch nupCheck.state {
+        case .idle:
+            HStack(spacing: 8) {
+                Button("Comprobar el NUP") { verifyNUP(u) }.disabled(!settings.pythonOK)
+                Text("Lee todo el archivo (unos minutos). Útil si viene de una copia o una descarga.")
+                    .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        case .running(let checked, let total):
+            VStack(alignment: .leading, spacing: 4) {
+                if let total, total > 0 {
+                    ProgressView(value: Double(checked), total: Double(total))
+                } else {
+                    ProgressView().progressViewStyle(.linear)
+                }
+                HStack {
+                    Text(total.map { "Comprobando \(checked.formatted()) de \($0.formatted()) archivos…" } ?? "Comprobando el NUP…")
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Cancelar") { nupCheck.cancel() }.buttonStyle(.link).font(.caption)
+                }
+            }
+        case .ok(let n):
+            Label("El NUP está bien: los \(n.formatted()) archivos coinciden con su SHA-256.", systemImage: "checkmark.seal.fill")
+                .font(.caption).foregroundStyle(.green)
+        case .damaged(let n, let files):
+            VStack(alignment: .leading, spacing: 3) {
+                Label("\(n.formatted()) archivo\(n == 1 ? "" : "s") dañado\(n == 1 ? "" : "s"): vuelve a copiar o descargar el NUP.",
+                      systemImage: "xmark.octagon.fill")
+                    .font(.caption.bold()).foregroundStyle(.red)
+                ForEach(Array(files.prefix(5).enumerated()), id: \.offset) { _, f in
+                    Text(NupVerifier.shortName(f)).font(.caption2.monospaced()).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+                if files.count > 5 { Text("y \(files.count - 5) más").font(.caption2).foregroundStyle(.secondary) }
+            }
+        case .failed(let why):
+            VStack(alignment: .leading, spacing: 3) {
+                Label("No se pudo comprobar: \(why)", systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                Button("Reintentar") { verifyNUP(u) }.buttonStyle(.link).font(.caption)
+            }
+        }
+    }
+
+    private func verifyNUP(_ u: URL) {
+        nupCheck.run(nup: u, python: settings.pythonPath, repoPath: settings.repoPath)
     }
 
     private func sourceRow(_ kind: String, _ text: String, titleID: UInt64?) -> some View {
@@ -573,6 +626,10 @@ struct ContentView: View {
                         Button("Abrir Dependencias") { openWindow(id: "deps") }
                     case .openSettings:
                         Button("Abrir Ajustes") { openSettings() }
+                    case .verifyNUP:
+                        if case .nup(let u)? = source, NupVerifier.supported(repoPath: settings.repoPath) {
+                            Button("Comprobar el NUP") { verifyNUP(u) }.disabled(nupCheck.isRunning)
+                        }
                     case .chooseKeys:
                         Button("Elegir prod.keys…") {
                             if let u = choose(mode: .file, start: keysPath.isEmpty ? settings.keysPath : keysPath, prompt: "prod.keys") {

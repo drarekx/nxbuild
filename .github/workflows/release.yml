@@ -12,7 +12,8 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    # Intel: las máquinas arm64 se quedan sin hueco; make_app.sh compila para arm64 igualmente (--arch arm64).
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 

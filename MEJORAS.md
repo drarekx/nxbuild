@@ -1,6 +1,6 @@
 # Mejoras pendientes para NX Build
 
-Lista sacada de [LNPANDY/NX2Apple](https://github.com/LNPANDY/NX2Apple) (commit `758569c`, 2 nov 2026; revisada hasta `c69fe8ed` el 16 nov 2026, ver «Novedades» al final). Su app de Mac
+Lista sacada de [LNPANDY/NX2Apple](https://github.com/LNPANDY/NX2Apple) (commit `758569c`, 2 nov 2026; revisada hasta `7da8f256` el 1 dic 2026, ver «Novedades» al final). Su app de Mac
 se llama NSPortBuilder y está en `frontend/`. Hace lo mismo que NX Build (una interfaz para
 `scripts/build_ipa_from_nsp.py`) y bastante más. Aquí solo está lo que ellos hacen y NX Build no.
 Lo he sacado de su README, de `frontend/README.md` y de los comentarios de cabecera de sus archivos Swift.
@@ -344,3 +344,56 @@ No hace falta tocar NX Build: las opciones nuevas para jugar (HDR `DM_HDR`, reso
 `DM_DISPLAY_RES`, rotación `DM_ROTATION`, mandos con la ventana sin foco `DM_PAD_BACKGROUND`, micrófono `DM_MIC`, 40 fps
 a 120 Hz) vienen en el `launcher.json` de cada app y NX Build ya lo lee (`LaunchSettings.swift`). Salen al reconstruir
 el juego (comprobarlo con una app nueva). La red local (`DM_NETWORK=lan`) no está en `settings.tsv`: solo por `env.txt`.
+
+## Novedades de NX2Apple (revisión del 1 dic 2026, `c69fe8ed` → `7da8f256`)
+
+537 commits (su v1.5.0 rehecha, v1.5.1, v1.5.2 y v1.5.3). Mucho es iOS (frameworks en caliente, firma `.p12`,
+LiveContainer, trucos sin JIT), Windows/Qt, su nuevo diseño «Dark Glass» y subidas del motor. Lo que sirve a NX Build
+(nuestro nxnative en `2b67b381`):
+
+Orden sugerido: 75 y 76 (el motor ya lo hace todo); luego 77, 84 y 81; el resto cuando haya tiempo.
+
+75. **Trucos con descarga en línea** (amplía la 13). Buscan los trucos del juego en `switch-cheats-db` (con espejos de
+    reserva), importan `.zip` y no sobrescriben un archivo que el jugador haya cambiado (lo comparan por SHA-256). En
+    Mac, nuestro nxnative lee los trucos solo: carpeta `DM_CHEATS`, o `~/Library/Application Support/nxnative/<title
+    ID>/cheats` en una app de Mac, con `<build ID>.enabled` para los activos (`docs/frontends.md`, apartado de trucos).
+    En NX Build: hoja «Trucos» en la biblioteca que descargue, importe y active. Commits de su v1.5.1 (#1567, #1653).
+76. **Build rápida solo con los shaders vistos: `--seen-shaders` / `SEEN_SHADERS`.** Ellos la ofrecen en Mac. Nuestro
+    nxnative la tiene (`build_ipa_from_nsp.py:15`): con plataforma `mac` o `mac-app`, compila solo los shaders de
+    `shader_seen.tsv` y los que las últimas partidas echaron en falta. Tarda minutos en vez de horas, pero lo demás no se
+    dibuja. En NX Build: interruptor «Build rápida (solo shaders vistos)» en las opciones avanzadas, solo para app de
+    Mac, con ese aviso. (#1503, #1572)
+77. **Registro de actividad: tiempo de juego por juego y calendario.** Con `DM_EVENTS` (72) se sabe cuándo empieza y
+    acaba cada partida. En NX Build: guardar las sesiones y mostrar horas jugadas y última partida en la tarjeta del
+    juego, y un calendario en el modo consola. (#1342)
+78. **Importar y exportar partidas.** Desde una carpeta, un `.zip` o el formato de JKSV (el gestor de partidas de la
+    Switch), y exportar a `.zip` de JKSV. Así se pasan partidas de una consola al Mac y al revés. En NX Build: en
+    `CloudSavesView` o en el menú del juego. (#1643, #1646)
+79. **Velocidad del disco de los juegos** (amplía la 27). Detectan la velocidad del enlace USB del disco
+    (`IOUSBHostDevice`: 10 Gbps, 5 Gbps, USB 2.0) o si es por red, y avisan antes de construir si es lento.
+80. **Mejores portadas** (amplía la 43). Banner oficial de la eShop para los juegos de Switch 2
+    (`ec.nintendo.com/apps/<title ID>/US`), y el icono del propio juego sacado del `control.nacp` sin conexión cuando no
+    hay portada (va con la 57).
+81. **Biblioteca con los juegos construidos primero** y los que faltan por construir en gris.
+82. **Añadir juegos a la cola mientras hay una build en marcha** (amplía la 60). (#1282)
+83. **Informe de fallo con el resumen del cuelgue** (amplía la 8). Al copiar el diagnóstico, adjuntan el final del log
+    de la partida y un resumen del cuelgue. Con `DM_EVENTS` (72) el evento `end` ya dice si fue `crash`, la señal o el
+    código de salida.
+84. **Archivos soltados: menos errores.** Aceptan cabeceras NCA que ya vienen descifradas (`NCA3`/`NCA2` en claro) en
+    la comprobación de claves; al escanear una carpeta se saltan las carpetas de build (`*_build`); y no toman por
+    prod.keys un `.keys` binario de la caché de pipelines. Nosotros tomamos el último `.keys` soltado sin mirarlo
+    (`ContentView.swift:309`). En NX Build: comprobar que es texto con líneas `nombre = hex`, y la cabecera en claro en
+    `KeyCheck.swift`. (#1707, #1711)
+85. **Varios motores por juego.** Eligen entre nxnative y forks afinados para un juego (p. ej. «No Lag Kart» para Mario
+    Kart), cada uno con su carpeta de build `<id>_<variante>_build` para que no se pisen. Baja prioridad. (#1561, #1614)
+86. **[parche] Solo en su fork:** generación de fotogramas de 30 a 60 con MetalFX (`DM_FRAMEGEN`, #1568),
+    transcodificar texturas BC a ASTC para iPhone A15/A16 (`DM_NO_BC_ASTC`), pantalla completa en vertical más allá de la
+    Dynamic Island (`portrait-full`) y «build seeds» comprimidas con zstd (amplía la 65: pasan de ~9 GB a ~800 MB). Nada
+    de eso está en nuestro nxnative. Vigilar si llega a upstream.
+
+Nota para la 69: tras un cambio de chain, ellos reconstruyen los juegos NVN una vez al pulsar Jugar, sin preguntar
+(#449). Podemos hacer igual: si `DMChain` no coincide, ofrecer «Reconstruir y jugar».
+
+Ya hecho o no aplica: amiibo, HDR, `DM_EVENTS` y volver a juntar los Joy-Con vienen del motor (73, 72); su menú de
+amiibo y trucos dentro del juego es de la app de iPhone; Windows/Qt, LiveContainer, firma `.p12` y frameworks en
+caliente no aplican.

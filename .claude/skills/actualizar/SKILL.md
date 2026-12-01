@@ -1,6 +1,6 @@
 ---
 name: actualizar
-description: Actualiza nxnative (el motor de NX Build), resume sus cambios y propone qué tocar en NX Build; después revisa NX2Apple (LNPANDY/NX2Apple) y propone mejoras que podríamos copiar. Lo apunta todo en MEJORAS.md y CHANGELOG.md y hace commit. Úsala cuando el usuario diga «actualiza», «actualiza el proyecto», «actualiza nx/nxnative», «qué hay nuevo», «mira las novedades» o «revisa nxnative y NX2Apple».
+description: Actualiza nxnative (el motor de NX Build), resume sus cambios y propone qué tocar en NX Build; después revisa NX2Apple (LNPANDY/NX2Apple) y propone mejoras que podríamos copiar. Lo apunta todo en NOVEDADES.md, MEJORAS.md y CHANGELOG.md y hace commit. Úsala cuando el usuario diga «actualiza», «actualiza el proyecto», «actualiza nx/nxnative», «qué hay nuevo», «mira las novedades» o «revisa nxnative y NX2Apple».
 ---
 
 # Actualizar: nxnative y NX2Apple
@@ -64,9 +64,15 @@ En `MEJORAS.md`, al final, siguiendo la numeración del archivo:
   un arreglo del motor que NX Build no puede hacer. Pon un «Orden sugerido» al principio de cada sección.
 - Si una entrada antigua ya está hecha en NX Build, márcala `✅ **Hecho (<fecha>).**`.
 
+En `NOVEDADES.md` (el changelog de nxnative y NX2Apple, lo más nuevo primero): añade arriba, bajo la introducción, una
+sección `## <fecha>` con `### nxnative (\`BASE\` → \`HEAD\`, N commits)` y `### NX2Apple (\`BASE\` → \`HEAD\`, N commits,
+versiones)`. En cada una, viñetas cortas y agrupadas (juegos nuevos, para jugar, mandos, partidas, build; en NX2Apple,
+sus funciones nuevas y lo que es «solo en su fork»), y una última línea `**En MEJORAS:** N–M.`. Es lo que se le contesta
+al usuario, pero para guardar. Cuando una de esas mejoras se haga en NX Build, añade «Hecha en vX.Y.Z: N» a esa línea.
+
 En `CHANGELOG.md`, sección «Sin publicar», actualiza la línea del backlog con los rangos nuevos (MEJORAS N–M).
 
-Commit en `~/dev/switch/NXBuild` solo con esos dos archivos:
+Commit en `~/dev/switch/NXBuild` solo con esos tres archivos:
 `docs: nxnative <sha> and NX2Apple <sha> review (<dos o tres temas>)`. No hagas push.
 
 ## Respuesta al usuario

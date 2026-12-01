@@ -1,6 +1,7 @@
 # Cambios de NX Build
 
-Lo pendiente y las ideas están en [MEJORAS.md](MEJORAS.md). Aquí va lo que ya está hecho, lo más nuevo primero.
+Lo pendiente y las ideas están en [MEJORAS.md](MEJORAS.md); lo que cambia en nxnative y NX2Apple, en
+[NOVEDADES.md](NOVEDADES.md). Aquí va lo que ya está hecho, lo más nuevo primero.
 
 ## v1.7.2 (1 dic 2026)
 

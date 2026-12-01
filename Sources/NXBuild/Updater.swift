@@ -16,6 +16,7 @@ final class Updater {
     /// Las URLs se montan aquí con el dominio público: las que devuelve la API pueden llevar la dirección interna.
     nonisolated static let host = "https://git.mrdrarek.es"
     nonisolated static let project = "drarek/nxbuild"
+    nonisolated static let projectID = "drarek%2Fnxbuild"
     nonisolated static let installCommand = "curl -fsSL \(host)/\(project)/-/raw/main/install.sh | bash"
     private static let checkInterval: TimeInterval = 24 * 60 * 60
 
@@ -50,9 +51,10 @@ final class Updater {
         var version: String { tag_name.hasPrefix("v") ? String(tag_name.dropFirst()) : tag_name }
         var body: String? { description }
         func has(_ name: String) -> Bool { assets.links.contains { $0.name == name } }
-        /// La descarga pública de un archivo de la release: GitLab redirige al paquete.
+        /// Un archivo de la release, directo del registro de paquetes genérico (release_gitlab.sh lo sube ahí). No por
+        /// /-/releases/<tag>/downloads/: mientras GitLab crea que su dirección es otra, eso da una página de aviso.
         func downloadURL(_ name: String) -> URL {
-            URL(string: "\(Updater.host)/\(Updater.project)/-/releases/\(tag_name)/downloads/\(name)")!
+            URL(string: "\(Updater.host)/api/v4/projects/\(Updater.projectID)/packages/generic/nxbuild/\(version)/\(name)")!
         }
     }
 
@@ -101,8 +103,8 @@ final class Updater {
     }
 
     private nonisolated static func latest() async throws -> Release {
-        let id = project.replacingOccurrences(of: "/", with: "%2F")
-        var req = URLRequest(url: URL(string: "\(host)/api/v4/projects/\(id)/releases/permalink/latest")!)
+        // GitLab contesta con una redirección a /api/v4/projects/<id>/releases/<tag>: URLSession la sigue.
+        var req = URLRequest(url: URL(string: "\(host)/api/v4/projects/\(projectID)/releases/permalink/latest")!)
         req.setValue("NXBuild/\(currentVersion)", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: req)
         switch (response as? HTTPURLResponse)?.statusCode {

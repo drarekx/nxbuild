@@ -27,12 +27,15 @@ major=$(sw_vers -productVersion | cut -d. -f1)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-bold "Descargando NX Build${TAG:+ $TAG}…"
-if [[ -n "$TAG" ]]; then
-    url="$BASE/-/releases/$TAG/downloads/$ASSET"
-else
-    url="$BASE/-/releases/permalink/latest/downloads/$ASSET"
+API="https://git.mrdrarek.es/api/v4/projects/drarek%2Fnxbuild"
+if [[ -z "$TAG" ]]; then
+    TAG=$(curl -fsSL "$API/releases/permalink/latest" | grep -o '"tag_name":"[^"]*"' | head -1 | cut -d'"' -f4) \
+        || fail "No se pudo consultar la última versión en $BASE"
+    [[ -n "$TAG" ]] || fail "No hay ninguna versión publicada en $BASE"
 fi
+# Directo del registro de paquetes (/-/releases/<tag>/downloads/ puede dar una página de aviso en vez del archivo).
+url="$API/packages/generic/nxbuild/${TAG#v}/$ASSET"
+bold "Descargando NX Build ${TAG}…"
 curl -fsL "$url" -o "$tmp/$ASSET" || fail "No se pudo descargar $url"
 curl -fsL "$url.sha256" -o "$tmp/$ASSET.sha256" || fail "No se pudo descargar $url.sha256"
 

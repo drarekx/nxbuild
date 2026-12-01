@@ -49,8 +49,10 @@ LINKS="[$(for f in NXBuild.zip NXBuild.zip.sha256; do
 done | sed 's/,$//')]"
 glab release create "$TAG" --repo "$PROJECT" --name "NX Build $TAG" --notes-file "$NOTES" --assets-links "$LINKS"
 
-# Comprobación: lo que verán la app y el instalador.
-curl -fsSL -o /dev/null "$HOST/$PROJECT/-/releases/$TAG/downloads/NXBuild.zip" && echo "Descarga pública: OK"
+# Lo que verán la app y el instalador: la última versión por la API y el zip del registro de paquetes, sin sesión.
+curl -fsSL "$HOST/api/v4/projects/$PID/releases/permalink/latest" | grep -q "\"tag_name\":\"$TAG\"" && echo "Última versión: $TAG"
+curl -fsSL "$HOST/api/v4/projects/$PID/packages/generic/$PKG/$VERSION/NXBuild.zip" | shasum -a 256 | grep -q "$(cat build/NXBuild.zip.sha256)" \
+    && echo "Descarga pública: OK"
 echo "Publicada: $HOST/$PROJECT/-/releases/$TAG"
 
 if [[ -n "${GITHUB:-}" ]]; then

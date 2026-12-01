@@ -3,6 +3,13 @@
 Lo pendiente y las ideas están en [MEJORAS.md](MEJORAS.md); lo que cambia en nxnative y NX2Apple, en
 [NOVEDADES.md](NOVEDADES.md). Aquí va lo que ya está hecho, lo más nuevo primero.
 
+## v1.7.4 (1 dic 2026)
+
+- **Actualizar e instalar desde git.mrdrarek.es funciona.** La 1.7.3 descargaba por `/-/releases/<tag>/downloads/`, y
+  el GitLab (que cree que su dirección es la de la red interna) contesta ahí con una página de aviso en vez del archivo:
+  la actualización habría fallado por la huella. Ahora la app y el instalador descargan directamente del registro de
+  paquetes del proyecto.
+
 ## v1.7.3 (1 dic 2026)
 
 - **NX Build se mueve a [git.mrdrarek.es/drarek/nxbuild](https://git.mrdrarek.es/drarek/nxbuild).** Las

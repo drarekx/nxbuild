@@ -42,7 +42,7 @@ struct GitLabReleaseTests {
         #expect(r.version == "1.7.3")
         #expect(r.has("NXBuild.zip") && r.has("NXBuild.zip.sha256"))
         // Nunca la dirección interna que pueda dar la API: siempre el dominio público.
-        #expect(r.downloadURL("NXBuild.zip").absoluteString == "https://git.mrdrarek.es/drarek/nxbuild/-/releases/v1.7.3/downloads/NXBuild.zip")
+        #expect(r.downloadURL("NXBuild.zip").absoluteString == "https://git.mrdrarek.es/api/v4/projects/drarek%2Fnxbuild/packages/generic/nxbuild/1.7.3/NXBuild.zip")
         #expect(Updater.installCommand == "curl -fsSL https://git.mrdrarek.es/drarek/nxbuild/-/raw/main/install.sh | bash")
     }
 }

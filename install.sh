@@ -1,12 +1,12 @@
 #!/bin/bash
 # Instalador de NX Build.
-#   curl -fsSL https://raw.githubusercontent.com/drarekx/nxbuild/main/install.sh | bash
-# Si GitHub no deja descargar sin sesión (repositorio privado), lo intenta con gh.
+#   curl -fsSL https://git.mrdrarek.es/drarek/nxbuild/-/raw/main/install.sh | bash
+# Las versiones están en el GitLab de drarek (proyecto público): no hace falta sesión.
 # Opciones (después de `bash -s --`):
 #   --version 1.2.0   instala esa versión en vez de la última
 set -euo pipefail
 
-REPO="drarekx/nxbuild"
+BASE="https://git.mrdrarek.es/drarek/nxbuild"
 ASSET="NXBuild.zip"
 TAG=""
 while (( $# )); do
@@ -29,22 +29,12 @@ trap 'rm -rf "$tmp"' EXIT
 
 bold "Descargando NX Build${TAG:+ $TAG}…"
 if [[ -n "$TAG" ]]; then
-    url="https://github.com/$REPO/releases/download/$TAG/$ASSET"
+    url="$BASE/-/releases/$TAG/downloads/$ASSET"
 else
-    url="https://github.com/$REPO/releases/latest/download/$ASSET"
+    url="$BASE/-/releases/permalink/latest/downloads/$ASSET"
 fi
-if ! curl -fsL "$url" -o "$tmp/$ASSET" 2>/dev/null || ! curl -fsL "$url.sha256" -o "$tmp/$ASSET.sha256" 2>/dev/null; then
-    # Repositorio privado: por gh con la sesión del usuario.
-    gh=""
-    for c in /opt/homebrew/bin/gh /usr/local/bin/gh "$(command -v gh 2>/dev/null || true)"; do
-        [[ -n "$c" && -x "$c" ]] && { gh="$c"; break; }
-    done
-    [[ -n "$gh" ]] || fail "No se pudo descargar $url. Si el repositorio es privado, instala gh (brew install gh) e inicia sesión (gh auth login)."
-    "$gh" auth status >/dev/null 2>&1 || fail "gh no tiene sesión iniciada: ejecuta gh auth login y vuelve a probar."
-    rm -f "$tmp/$ASSET" "$tmp/$ASSET.sha256"
-    "$gh" release download ${TAG:+"$TAG"} --repo "$REPO" --pattern "$ASSET" --pattern "$ASSET.sha256" --dir "$tmp" \
-        || fail "gh no pudo descargar la versión${TAG:+ $TAG} de $REPO."
-fi
+curl -fsL "$url" -o "$tmp/$ASSET" || fail "No se pudo descargar $url"
+curl -fsL "$url.sha256" -o "$tmp/$ASSET.sha256" || fail "No se pudo descargar $url.sha256"
 
 expected=$(awk '{print $1}' "$tmp/$ASSET.sha256")
 actual=$(shasum -a 256 "$tmp/$ASSET" | awk '{print $1}')

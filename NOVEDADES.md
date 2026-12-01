@@ -49,7 +49,7 @@ hecho, en [CHANGELOG.md](CHANGELOG.md).
   - Comprobar un NUP sin escribir nada (`pack_nup.py --verify`).
   - DLC aparte para un NUP (`--aoc-dir`).
   - Eventos de inicio y fin de partida (`DM_EVENTS`).
-- **En MEJORAS:** 68–74. Hechas en v1.7.2: 68 y 69. Sin publicar: 70.
+- **En MEJORAS:** 68–74. Hechas en v1.7.2: 68 y 69. Hecha en v1.7.3: 70.
 
 ### NX2Apple (`c69fe8ed` → `7da8f256`, 537 commits, v1.5.0 a v1.5.3)
 
@@ -112,4 +112,4 @@ hecho, en [CHANGELOG.md](CHANGELOG.md).
 - **Catálogo de juegos** que mejoran al reconstruir.
 - **Lista de juegos compatibles.**
 - **Solo en su fork:** reconstrucción rápida en ~15 s con «build seeds».
-- **En MEJORAS:** 55–67. Hechas en v1.7.2: 55 y 56. Hecha en v1.7.3: 60. Sin publicar: 62.
+- **En MEJORAS:** 55–67. Hechas en v1.7.2: 55 y 56. Hechas en v1.7.3: 60 y 62.

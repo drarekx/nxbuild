@@ -15,7 +15,7 @@ Es la interfaz de `scripts/build_ipa_from_nsp.py` de nxnative: lee su progreso (
 ## Instalar
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/drarekx/nxbuild/main/install.sh | bash
+curl -fsSL https://git.mrdrarek.es/drarek/nxbuild/-/raw/main/install.sh | bash
 ```
 
 El instalador descarga la última versión, comprueba su SHA-256, la deja en `/Applications` (o `~/Applications`) y la abre. Una versión concreta: `… | bash -s -- --version 1.2.0`.
@@ -53,10 +53,17 @@ OUT=build ZIP=1 VERSION=1.2.0 ./make_app.sh   # build/NX Build.app + build/NXBui
 
 ## Publicar una versión
 
+El proyecto vive en [git.mrdrarek.es/drarek/nxbuild](https://git.mrdrarek.es/drarek/nxbuild) (público). Con una sección
+`## vX.Y.Z (fecha)` en CHANGELOG.md y todo en commit:
+
 ```sh
-git tag v1.2.0 && git push origin v1.2.0
+./release_gitlab.sh v1.2.0            # compila aquí, sube NXBuild.zip y .sha256 y crea la release en GitLab
+GITHUB=1 ./release_gitlab.sh v1.2.0   # y también en GitHub (drarekx/nxbuild), para apps de la 1.7.2 o anteriores
 ```
 
-`.github/workflows/release.yml` compila con esa versión y publica `NXBuild.zip` y `NXBuild.zip.sha256`. La app no está notarizada (firma ad hoc); el instalador y el actualizador quitan la cuarentena.
+La app (NX Build › Buscar actualizaciones…) y el instalador leen `releases/permalink/latest` del proyecto, sin token.
+Cuando haya un runner macOS en el GitLab (etiqueta `macos`), poniendo la variable de CI `MACOS_RUNNER=1`,
+`.gitlab-ci.yml` hace lo mismo al subir el tag. La app no está notarizada (firma ad hoc); el instalador y el
+actualizador quitan la cuarentena.
 
 Mejoras pendientes: [MEJORAS.md](MEJORAS.md).

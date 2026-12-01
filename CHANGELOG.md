@@ -3,15 +3,16 @@
 Lo pendiente y las ideas están en [MEJORAS.md](MEJORAS.md); lo que cambia en nxnative y NX2Apple, en
 [NOVEDADES.md](NOVEDADES.md). Aquí va lo que ya está hecho, lo más nuevo primero.
 
-## Sin publicar
+## v1.7.3 (1 dic 2026)
 
+- **NX Build se mueve a [git.mrdrarek.es/drarek/nxbuild](https://git.mrdrarek.es/drarek/nxbuild).** Las
+  actualizaciones y el instalador salen de ahí (`curl -fsSL https://git.mrdrarek.es/drarek/nxbuild/-/raw/main/install.sh | bash`).
+  Las apps de la 1.7.2 o anteriores reciben esta versión desde GitHub y, desde ella, ya buscan en el GitLab. El repositorio
+  de GitHub queda archivado.
 - **Comprobar un NUP.** Con un `.nup` elegido, «Comprobar el NUP» lee el contenedor entero y compara el tamaño y el
   SHA-256 de cada archivo, sin escribir nada (`pack_nup.py --verify`, nxnative `b635080f` o posterior). Muestra el
   progreso, se puede cancelar y, si algo falla, dice cuántos archivos están dañados y cuáles. Es a mano porque tarda lo
   que tarde leer el disco. Si una build para por un NUP dañado, el error lo explica y ofrece comprobarlo. (MEJORAS 62 y 70)
-
-## v1.7.3 (1 dic 2026)
-
 - **Cola de builds.** Con una build en marcha, «Reconstruir» de la biblioteca o del inicio ya no da error: el juego va a
   la cola. En Nueva build, mientras construye, «Añadir a la cola» guarda la build de la pantalla tal cual (plataforma y
   opciones). En la biblioteca, «Reconstruir varios» deja elegir juegos (y «Con motor viejo» marca los construidos con

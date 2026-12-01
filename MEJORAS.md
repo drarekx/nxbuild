@@ -275,14 +275,14 @@ Orden sugerido: 55, 56 y 58 (rápidas); luego 57, 61 y 59; la cola (60) y el cat
     apagado a propósito: el Modo Juego baja el reloj de la GPU en algunos Mac (`dm/mac/pack_app.py:125`). Por eso debe
     ser opcional, apagada por defecto y con ese aviso. Ojo: quitar antes los `._` y no tocar apps firmadas con un
     certificado propio. Commit `849de743`.
-60. ✅ **Hecho (1 dic 2026):** cola en `BuildRunner` (`BuildQueue.swift`), «Reconstruir varios» en la biblioteca con atajo «Con motor viejo», «Añadir a la cola» en Nueva build y la cola en el panel de progreso. **Cola de builds.** «Construir seleccionados» mete varios juegos en una cola que se arranca a mano, y se construyen
+60. ✅ **Hecho (1 dic 2026, v1.7.3):** cola en `BuildRunner` (`BuildQueue.swift`), «Reconstruir varios» en la biblioteca con atajo «Con motor viejo», «Añadir a la cola» en Nueva build y la cola en el panel de progreso. **Cola de builds.** «Construir seleccionados» mete varios juegos en una cola que se arranca a mano, y se construyen
     uno detrás de otro. En NX Build: selección múltiple en la biblioteca (`CollectionView`), una cola en `BuildRunner` y
     su estado en la vista de progreso. Commits `513749ed`, `1d23a932`.
 61. **Limpiar después de construir** (amplía la 7). Al terminar, borran lo que solo servía para esa build (el `RomFS.img`
     duplicado de `extract/` cuando ya está en la app, la carpeta de staging) y dejan las cachés que sirven para la
     siguiente (ExeFS, `patched_*`, `shader/`, PSO, `logs/`, `profile/`, `run/`). Cuidado con los enlaces duros: no borrar
     ni cambiar un archivo con `st_nlink > 1` sin copiarlo antes. Commit `591ae29e` (`PostBuildCleanup.swift`).
-62. ✅ **Hecho (1 dic 2026, con la 70):** botón «Comprobar el NUP» y fallo «NUP dañado». **Comprobar un NUP antes de construir.** Verifican el SHA-256 de la tabla de contenidos del NUP y explican cuándo una
+62. ✅ **Hecho (1 dic 2026, v1.7.3, con la 70):** botón «Comprobar el NUP» y fallo «NUP dañado». **Comprobar un NUP antes de construir.** Verifican el SHA-256 de la tabla de contenidos del NUP y explican cuándo una
     build para por un NUP o una RomFS dañados. En NX Build: en la comprobación previa de la 37 y en `BuildFailure.swift`.
     Commit `9b01fa5f`.
 63. **Marcar cada opción que no está en su valor probado** (amplía la 34). Un punto al lado y «Usar valores probados»
@@ -324,7 +324,7 @@ Orden sugerido: 68 y 69 (las que más se notan); luego 70, 71 y 72; 73 y 74 cuan
     `DMChain` (y `DMCommit`). Si su chain no es la del nxnative actual, la app sigue funcionando (lleva su motor dentro), pero reconstruida tiene los arreglos nuevos. En
     NX Build: marca «Reconstruir» en la tarjeta de la biblioteca y un «Reconstruir todos los desactualizados». Las apps de
     Vulkan/GL no llevan `DMChain`: no marcarlas por eso.
-70. ✅ **Hecho (1 dic 2026):** «Comprobar el NUP» en Nueva build (a mano: lee todo el archivo), con progreso, cancelar y la lista de archivos dañados (`NupVerify.swift`); una build que para por un NUP dañado lo ofrece. **Comprobar el NUP antes de construir: `pack_nup.py <nup> --verify`** (`b635080f`). Comprueba el tamaño y el SHA-256
+70. ✅ **Hecho (1 dic 2026, v1.7.3):** «Comprobar el NUP» en Nueva build (a mano: lee todo el archivo), con progreso, cancelar y la lista de archivos dañados (`NupVerify.swift`); una build que para por un NUP dañado lo ofrece. **Comprobar el NUP antes de construir: `pack_nup.py <nup> --verify`** (`b635080f`). Comprueba el tamaño y el SHA-256
     de cada archivo sin escribir nada y sale con 1 si hay alguno dañado. Es lo que pedía la 62: lanzarlo al elegir el
     NUP (o como paso previo) y mostrar los archivos dañados.
 71. **DLC para un NUP que no los lleva dentro: `--aoc-dir <carpeta>`**. Con la 37 aceptamos NUP; falta dejar elegir una

@@ -1,0 +1,22 @@
+# Publicar una versión al subir un tag vX.Y.Z, como ./release_gitlab.sh pero en CI.
+# Necesita un runner macOS registrado con la etiqueta `macos` (ejecutor shell, con Xcode) y la variable de CI
+# MACOS_RUNNER=1 en el proyecto: sin ella no se crea ningún trabajo, para que los tags no se queden en pendiente.
+stages: [release]
+
+release:
+  stage: release
+  tags: [macos]
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/ && $MACOS_RUNNER == "1"'
+  script:
+    - VERSION="${CI_COMMIT_TAG#v}"
+    - OUT=build ZIP=1 VERSION="$VERSION" BUILD="$CI_PIPELINE_IID" ./make_app.sh
+    - |
+      base="https://git.mrdrarek.es/api/v4/projects/${CI_PROJECT_ID}/packages/generic/nxbuild/${VERSION}"
+      for f in NXBuild.zip NXBuild.zip.sha256; do
+        curl -fsS --header "JOB-TOKEN: ${CI_JOB_TOKEN}" --upload-file "build/$f" "$base/$f"
+      done
+      awk -v v="## ${CI_COMMIT_TAG} " 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > notes.md
+      links="[{\"name\":\"NXBuild.zip\",\"url\":\"$base/NXBuild.zip\",\"direct_asset_path\":\"/NXBuild.zip\",\"link_type\":\"package\"},{\"name\":\"NXBuild.zip.sha256\",\"url\":\"$base/NXBuild.zip.sha256\",\"direct_asset_path\":\"/NXBuild.zip.sha256\",\"link_type\":\"package\"}]"
+      GLAB_ENABLE_CI_AUTOLOGIN=true glab release create "$CI_COMMIT_TAG" --name "NX Build $CI_COMMIT_TAG" \
+        --notes-file notes.md --assets-links "$links"

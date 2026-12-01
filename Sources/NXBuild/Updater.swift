@@ -3,19 +3,20 @@ import SwiftUI
 import CryptoKit
 import Observation
 
-/// Se actualiza sola desde las versiones de GitHub (como Wallpy).
+/// Se actualiza sola desde las versiones del GitLab de drarek (git.mrdrarek.es; hasta la 1.7.2, de GitHub).
 ///
-/// Cada versión publica `NXBuild.zip` (con «NX Build.app» dentro) y `NXBuild.zip.sha256`. La actualización se descarga,
-/// se comprueba con su huella y su Info.plist, y un shell aparte espera a que la app salga, cambia el bundle y la reabre.
-/// Si el repositorio es privado, GitHub no responde sin sesión: se usa el token de `gh auth token` (si gh está instalado
-/// y con sesión iniciada), y los archivos se bajan por la API con ese token.
+/// Cada versión publica `NXBuild.zip` (con «NX Build.app» dentro) y `NXBuild.zip.sha256` como enlaces de la release
+/// (con ruta directa `/NXBuild.zip`), guardados en el registro de paquetes genérico del proyecto. El proyecto es
+/// público: no hace falta token. La actualización se descarga, se comprueba con su huella y su Info.plist, y un shell
+/// aparte espera a que la app salga, cambia el bundle y la reabre.
 @MainActor @Observable
 final class Updater {
     static let shared = Updater()
 
-    nonisolated static let repo = "drarekx/nxbuild"
-    nonisolated static let installCommand =
-        "curl -fsSL https://raw.githubusercontent.com/drarekx/nxbuild/main/install.sh | bash"
+    /// Las URLs se montan aquí con el dominio público: las que devuelve la API pueden llevar la dirección interna.
+    nonisolated static let host = "https://git.mrdrarek.es"
+    nonisolated static let project = "drarek/nxbuild"
+    nonisolated static let installCommand = "curl -fsSL \(host)/\(project)/-/raw/main/install.sh | bash"
     private static let checkInterval: TimeInterval = 24 * 60 * 60
 
     enum State: Equatable { case idle, checking, downloading, installing }
@@ -35,20 +36,24 @@ final class Updater {
     /// Solo una app empaquetada se puede actualizar (no `swift run`).
     var canUpdate: Bool { Bundle.main.bundleURL.pathExtension == "app" }
 
+    /// Una release de GitLab (`GET /projects/:id/releases/permalink/latest`).
     struct Release: Decodable, Sendable {
-        struct Asset: Decodable, Sendable {
-            let name: String
-            let url: URL                    // API (con token: Accept application/octet-stream)
-            let browser_download_url: URL   // público
+        struct Assets: Decodable, Sendable {
+            struct Link: Decodable, Sendable { let name: String }
+            let links: [Link]
         }
         let tag_name: String
-        let body: String?
-        let draft: Bool
-        let prerelease: Bool
-        let assets: [Asset]
+        let description: String?
+        let upcoming_release: Bool?
+        let assets: Assets
 
         var version: String { tag_name.hasPrefix("v") ? String(tag_name.dropFirst()) : tag_name }
-        func asset(_ name: String) -> Asset? { assets.first { $0.name == name } }
+        var body: String? { description }
+        func has(_ name: String) -> Bool { assets.links.contains { $0.name == name } }
+        /// La descarga pública de un archivo de la release: GitLab redirige al paquete.
+        func downloadURL(_ name: String) -> URL {
+            URL(string: "\(Updater.host)/\(Updater.project)/-/releases/\(tag_name)/downloads/\(name)")!
+        }
     }
 
     /// Comprobaciones en segundo plano: poco después de abrir y luego una vez al día.
@@ -80,69 +85,43 @@ final class Updater {
         state = .checking
         defer { if state == .checking { state = .idle } }
         do {
-            let token = await Task.detached { Self.ghToken() }.value
-            let release = try await Self.latest(token: token)
+            let release = try await Self.latest()
             defaults.set(Date(), forKey: "lastUpdateCheck")
-            guard !release.draft, !release.prerelease,
+            guard release.upcoming_release != true,
                   Self.compare(release.version, Self.currentVersion) == .orderedDescending else {
                 if userInitiated { alert("NX Build está al día", "Tienes la última versión (\(Self.currentVersion)).") }
                 return
             }
             if !userInitiated, defaults.string(forKey: "skippedVersion") == release.version { return }
             state = .idle
-            offer(release, token: token)
+            offer(release)
         } catch {
             if userInitiated { alert("No se pudo buscar actualizaciones", error.localizedDescription) }
         }
     }
 
-    private nonisolated static func latest(token: String?) async throws -> Release {
-        var req = URLRequest(url: URL(string: "https://api.github.com/repos/\(repo)/releases/latest")!)
-        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+    private nonisolated static func latest() async throws -> Release {
+        let id = project.replacingOccurrences(of: "/", with: "%2F")
+        var req = URLRequest(url: URL(string: "\(host)/api/v4/projects/\(id)/releases/permalink/latest")!)
         req.setValue("NXBuild/\(currentVersion)", forHTTPHeaderField: "User-Agent")
-        if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         let (data, response) = try await URLSession.shared.data(for: req)
         switch (response as? HTTPURLResponse)?.statusCode {
         case 200: return try JSONDecoder().decode(Release.self, from: data)
-        case 404: throw UpdateError.notFound(hasToken: token != nil)
+        case 404: throw UpdateError.notFound
         default: throw UpdateError.server
         }
     }
 
-    /// Descarga un archivo de la versión: por la API con token (repo privado) o por su enlace público.
-    private nonisolated static func download(_ asset: Release.Asset, token: String?) async throws -> URL {
-        var req: URLRequest
-        if let token {
-            req = URLRequest(url: asset.url)
-            req.setValue("application/octet-stream", forHTTPHeaderField: "Accept")
-            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        } else {
-            req = URLRequest(url: asset.browser_download_url)
-        }
+    /// Descarga un archivo de la versión por su enlace público.
+    private nonisolated static func download(_ url: URL) async throws -> URL {
+        var req = URLRequest(url: url)
         req.setValue("NXBuild/\(currentVersion)", forHTTPHeaderField: "User-Agent")
         let (file, response) = try await URLSession.shared.download(for: req)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw UpdateError.server }
         return file
     }
 
-    /// El token de la sesión de gh, si hay gh y sesión. Nunca se guarda ni se escribe en ningún log.
-    nonisolated static func ghToken() -> String? {
-        for gh in ["/opt/homebrew/bin/gh", "/usr/local/bin/gh"] where FileManager.default.isExecutableFile(atPath: gh) {
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: gh)
-            p.arguments = ["auth", "token"]
-            let pipe = Pipe()
-            p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
-            guard (try? p.run()) != nil else { continue }
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            p.waitUntilExit()
-            let t = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-            if p.terminationStatus == 0, !t.isEmpty { return t }
-        }
-        return nil
-    }
-
-    private func offer(_ release: Release, token: String?) {
+    private func offer(_ release: Release) {
         let a = NSAlert()
         a.messageText = "NX Build \(release.version) está disponible"
         var notes = (release.body ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -153,7 +132,7 @@ final class Updater {
         a.addButton(withTitle: "Omitir esta versión")
         NSApp.activate()
         switch a.runModal() {
-        case .alertFirstButtonReturn: Task { await install(release, token: token) }
+        case .alertFirstButtonReturn: Task { await install(release) }
         case .alertThirdButtonReturn: defaults.set(release.version, forKey: "skippedVersion")
         default: break
         }
@@ -161,7 +140,7 @@ final class Updater {
 
     // MARK: - Instalar
 
-    private func install(_ release: Release, token: String?) async {
+    private func install(_ release: Release) async {
         if BuildRunner.active?.isBusy == true {
             alert("Hay una build en marcha", "Actualiza cuando termine (y la cola, si hay): al actualizar, la app se cierra.")
             return
@@ -176,7 +155,7 @@ final class Updater {
             alert("No se puede actualizar", "No hay permiso para escribir en \(parent.path).\nUsa el instalador:\n\n\(Self.installCommand)")
             return
         }
-        guard let zipAsset = release.asset("NXBuild.zip"), let hashAsset = release.asset("NXBuild.zip.sha256") else {
+        guard release.has("NXBuild.zip"), release.has("NXBuild.zip.sha256") else {
             alert("No se puede actualizar", "La versión \(release.version) no trae los archivos de actualización.")
             return
         }
@@ -187,8 +166,8 @@ final class Updater {
         do {
             try fm.createDirectory(at: work, withIntermediateDirectories: true)
             let zip = work.appendingPathComponent("NXBuild.zip")
-            try fm.moveItem(at: try await Self.download(zipAsset, token: token), to: zip)
-            let hashFile = try await Self.download(hashAsset, token: token)
+            try fm.moveItem(at: try await Self.download(release.downloadURL("NXBuild.zip")), to: zip)
+            let hashFile = try await Self.download(release.downloadURL("NXBuild.zip.sha256"))
             let expected = String(decoding: try Data(contentsOf: hashFile), as: UTF8.self)
                 .split(whereSeparator: \.isWhitespace).first.map(String.init)?.lowercased() ?? ""
             let actual = SHA256.hash(data: try Data(contentsOf: zip)).map { String(format: "%02x", $0) }.joined()
@@ -266,14 +245,12 @@ final class Updater {
 }
 
 enum UpdateError: LocalizedError {
-    case server, notFound(hasToken: Bool), checksum, unzip, invalidBundle
+    case server, notFound, checksum, unzip, invalidBundle
 
     var errorDescription: String? {
         switch self {
-        case .server: "GitHub no respondió bien. Inténtalo más tarde."
-        case .notFound(let hasToken):
-            hasToken ? "No hay ninguna versión publicada todavía."
-                     : "GitHub no la encuentra: el repositorio es privado. Instala gh e inicia sesión (gh auth login) o haz público el repositorio."
+        case .server: "El servidor de versiones (git.mrdrarek.es) no respondió bien. Inténtalo más tarde."
+        case .notFound: "No hay ninguna versión publicada todavía."
         case .checksum: "El archivo descargado no coincide con su huella SHA-256. No se ha instalado nada."
         case .unzip: "No se pudo descomprimir la actualización."
         case .invalidBundle: "La descarga no contiene una versión válida de NX Build."
